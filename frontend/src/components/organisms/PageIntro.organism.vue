@@ -7,6 +7,7 @@ defineProps<{ title: string; subtitle?: string; illustrated?: boolean }>()
     <div class="heading">
       <div class="title-row">
         <h1>{{ title }}</h1>
+        <slot name="toolbar" />
         <slot name="action" />
       </div>
       <slot name="intro">

@@ -14,6 +14,7 @@ defineProps<{ title: string; subtitle?: string; illustrated?: boolean }>()
       :illustrated="illustrated"
     >
       <template #action><slot name="action" /></template>
+      <template #toolbar><slot name="toolbar" /></template>
       <template v-if="$slots.intro" #intro><slot name="intro" /></template>
     </PageIntro>
     <slot />

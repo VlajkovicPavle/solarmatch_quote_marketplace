@@ -10,6 +10,8 @@ const props = defineProps<{
   rows: readonly DetailRow<Key>[]
   editing?: boolean
   pending?: boolean
+  actionsTarget?: string
+  writeDisabled?: boolean
 }>()
 const emit = defineEmits<{ edit: []; save: []; cancel: [] }>()
 const slots = defineSlots<
@@ -21,6 +23,8 @@ const slots = defineSlots<
     }) => VNode[]
   } & {
     [Name in `feedback-${Key}`]?: (props: { feedbackId: string }) => VNode[]
+  } & {
+    'view-actions'?(): VNode[]
   }
 >()
 const { t } = useI18n()
@@ -50,30 +54,56 @@ watch(
 )
 
 function save() {
-  if (props.editing && !props.pending) emit('save')
+  if (props.editing && !props.pending && !props.writeDisabled) emit('save')
 }
 </script>
 
 <template>
-  <form class="detail" :aria-labelledby="id" @submit.prevent="save">
+  <form
+    :id="`${id}-form`"
+    class="detail"
+    :aria-labelledby="id"
+    @submit.prevent="save"
+  >
     <fieldset :disabled="pending">
       <header class="detail-header">
         <h2 :id="id">{{ title }}</h2>
-        <div v-if="editing || rows.some(hasEditor)" class="actions">
-          <BaseButton
-            class="cancel"
-            :class="{ 'reserved-action': !editing }"
-            :disabled="!editing"
-            @click="emit('cancel')"
-            >{{ t('dialog.cancel') }}</BaseButton
+        <Teleport
+          defer
+          :to="actionsTarget || 'body'"
+          :disabled="!actionsTarget"
+        >
+          <div
+            v-if="editing || rows.some(hasEditor)"
+            class="actions"
+            :class="{ toolbar: actionsTarget }"
           >
-          <BaseButton v-if="editing" type="submit" :loading="pending">{{
-            t('detail.save')
-          }}</BaseButton>
-          <BaseButton v-else :id="`${id}-edit`" @click="emit('edit')">{{
-            t('detail.edit')
-          }}</BaseButton>
-        </div>
+            <BaseButton
+              v-if="editing || !slots['view-actions']"
+              class="cancel"
+              :class="{ 'reserved-action': !editing }"
+              :disabled="!editing || pending"
+              @click="emit('cancel')"
+              >{{ t('dialog.cancel') }}</BaseButton
+            >
+            <BaseButton
+              v-if="editing"
+              type="submit"
+              :form="`${id}-form`"
+              :loading="pending"
+              :disabled="writeDisabled"
+              >{{ t('detail.save') }}</BaseButton
+            >
+            <BaseButton
+              v-else
+              :id="`${id}-edit`"
+              :disabled="pending || writeDisabled"
+              @click="emit('edit')"
+              >{{ t('detail.edit') }}</BaseButton
+            >
+            <slot v-if="!editing" name="view-actions" />
+          </div>
+        </Teleport>
       </header>
       <h3 v-if="sectionTitle">{{ sectionTitle }}</h3>
       <dl>
@@ -148,6 +178,11 @@ fieldset {
   gap: var(--sm-s2);
   inline-size: min(100%, 11rem);
   margin-inline-start: auto;
+}
+.actions.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  inline-size: auto;
 }
 .actions .cancel:not(:disabled) {
   background: transparent;

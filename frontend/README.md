@@ -47,6 +47,8 @@ Vite replaces `VITE_API_PREFIX` with `BACKEND_API_PATH` and forwards the request
 
 Use the optional `action` slot on `PageContentLayout` for one primary action. Pass a `BaseButton` with a localized label and a page-owned handler. The button sits beside the title and wraps below it when space is limited. If the page has no primary action, omit the slot.
 
+Use the `toolbar` slot for related detail actions beside the page title. Pass its target selector to `BaseDetail` through `actionsTarget` to keep the buttons connected to the detail form.
+
 ## Form state
 
 Group related Vue form fields and local status flags in one `reactive()` object. For example, use `form.email`, `form.password`, and `form.pending` instead of a separate `ref()` for each value. Send only the API request fields to the service.
@@ -91,7 +93,9 @@ The [AccountLogout molecule](src/components/molecules/AccountLogout.molecule.vue
 
 ## API requests
 
-The [Ky client](src/api/api-client.service.ts) exposes `client.get`, `client.post`, and `client.put` directly. Declare each backend endpoint in [`API_ROUTES`](src/api/api-routes.ts) with a `path` relative to `appConfig.apiPrefix`.
+Declare each frontend API path in `src/<feature>/<feature>-api-routes.ts`, relative to `appConfig.apiPrefix`. Keep path parameters and public access flags with the path. Import each feature catalog into [`API_ROUTES`](src/api/api-routes.ts) and use a unique key for each endpoint. The current catalogs belong to [Auth](src/auth/auth-api-routes.ts), [Projects](src/projects/projects-api-routes.ts), and [Locations](src/locations/locations-api-routes.ts).
+
+The [Ky client](src/api/api-client.service.ts) exposes `client.get`, `client.post`, `client.put`, and `client.delete` directly. Use `API_ROUTES` in callers. For project edits and deletions, call `.path(projectId)`.
 
 Use the endpoint's `.path` for requests and query keys. For example, use `client.get(API_ROUTES.states.path, { searchParams, signal })`. The [state list request DTO](src/locations/dto/state-list-request.dto.ts) defines the query parameters. Pass request bodies as `json`. For an empty success response, await the request directly.
 
