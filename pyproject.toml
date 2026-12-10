@@ -3,5 +3,37 @@ name = "solarmatch-quote-marketplace"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
-    "django>=5.2,<5.3",
+    "django>=6.1.4,<6.2",
+    "psycopg[binary]>=3.2,<4",
+    "pydantic[email]>=2.9,<3",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-django",
+    "pytest-env",
+    "testcontainers[postgres]",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["backend"]
+testpaths = ["backend"]
+DJANGO_SETTINGS_MODULE = "config.settings"
+
+[tool.pytest_env]
+DJANGO_SECRET_KEY = "test-only-secret"
+POSTGRES_DB = "test_only"
+POSTGRES_USER = "test_only"
+POSTGRES_PASSWORD = "test_only"
+POSTGRES_HOST = "unused.invalid"
+POSTGRES_PORT = "5432"
+
+[tool.ruff]
+target-version = "py312"
+src = ["backend"]
+lint.select = ["E4", "E7", "E9", "F", "I", "B006", "B023"]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
