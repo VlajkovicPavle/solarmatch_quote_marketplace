@@ -5,13 +5,13 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     ConfigDict,
-    EmailStr,
     Field,
     StringConstraints,
     TypeAdapter,
 )
 
-_EMAIL_MAX_LENGTH = 254
+from users.access.actor import Role
+from users.dto.email_address import AccountEmail
 
 
 def _reject_null_character(value: str) -> str:
@@ -36,16 +36,16 @@ class _AccountFields(BaseModel):
 
     name: _Name
     surname: _Name
-    email: EmailStr = Field(max_length=_EMAIL_MAX_LENGTH)
+    email: AccountEmail
     password: _NonBlankText = Field(repr=False, exclude=True)
 
 
 class CreateHomeownerDTO(_AccountFields):
-    type: Literal["homeowner"]
+    type: Literal[Role.HOMEOWNER]
 
 
 class CreateInstallerDTO(_AccountFields):
-    type: Literal["installer"]
+    type: Literal[Role.INSTALLER]
     company_name: _CompanyName | None = None
 
 

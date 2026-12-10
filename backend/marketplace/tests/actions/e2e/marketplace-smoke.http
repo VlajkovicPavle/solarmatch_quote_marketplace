@@ -1,0 +1,507 @@
+# httpyac 6.16.7. Use a fresh, disposable backend on this loopback port.
+# From the repository root:
+# npx --yes httpyac@6.16.7 send backend/marketplace/tests/actions/e2e/marketplace-smoke.http --all --bail -o none
+# Run the whole file in order. Each actor uses a separate session.
+@api = http://127.0.0.1:18763/api
+{{
+  httpRegion.metaData.noCookieJar = true;
+}}
+
+### Arrange: verify the backend and define the participants
+GET {{api}}/public/v1/health
+
+?? status == 200
+?? body status == ok
+{{
+  const run = require('crypto').randomUUID();
+  exports.actors = ['owner', 'neighbor', 'seller', 'rival'].map((name, index) => ({
+    name, role: index < 2 ? 'homeowner' : 'installer',
+    email: `${name}.${run}@example.com`, password: `Smoke ${run}`
+  }));
+  exports.cookieValue = (headers, key) => {
+    const entry = headers['set-cookie'].find(line => line.startsWith(key + '='));
+    return entry.split(';')[0].slice(key.length + 1);
+  };
+  exports.projectFields = {
+    street_address: '12 Smoke Street', zip_code: '02108', state: 'MA',
+    roof_type: 'metal', average_monthly_electric_bill: '125.50', note: 'Private note'
+  };
+  exports.terms = {
+    system_size_kw: '7.5', total_price: '21000.00', estimated_annual_production_kwh: '7200',
+    panel_count: 18, panel_manufacturer: 'Smoke Solar', warranty_years: 12
+  };
+}}
+
+### Arrange: CSRF bootstrap
+# @no-cookie-jar
+GET {{api}}/public/v1/csrf
+
+?? status == 204
+?? header cache-control contains no-store
+{{
+  exports.initial = cookieValue(response.headers, 'csrftoken');
+}}
+
+### Act and Assert: create two accounts of each role
+# @loop for actor of actors
+# @no-cookie-jar
+POST {{api}}/public/v1/register
+Cookie: csrftoken={{initial}}
+X-CSRFToken: {{initial}}
+Content-Type: application/json
+
+{"name":"{{actor.name}}","surname":"Smoke","type":"{{actor.role}}","email":"{{actor.email}}","password":"{{actor.password}}"}
+
+?? status == 201
+
+### Registration does not start a session
+# @no-cookie-jar
+GET {{api}}/me/v1
+Cookie: csrftoken={{initial}}
+
+?? status == 401
+
+### Duplicate email
+POST {{api}}/public/v1/register
+Cookie: csrftoken={{initial}}
+X-CSRFToken: {{initial}}
+Content-Type: application/json
+
+{"name":"Duplicate","surname":"Smoke","type":"installer","email":"{{actors[0].email.toUpperCase()}}","password":"different"}
+
+?? status == 409
+
+### Bad credentials
+POST {{api}}/public/v1/login
+Cookie: csrftoken={{initial}}
+X-CSRFToken: {{initial}}
+Content-Type: application/json
+
+{"email":"{{actors[0].email}}","password":"wrong"}
+
+?? status == 401
+
+### Act: start independent sessions and retain the rotated CSRF tokens
+# @loop for actor of actors
+# @no-cookie-jar
+POST {{api}}/public/v1/login
+Cookie: csrftoken={{initial}}
+X-CSRFToken: {{initial}}
+Content-Type: application/json
+
+{"email":"{{actor.email}}","password":"{{actor.password}}"}
+
+?? status == 204
+{{
+  actor.token = cookieValue(response.headers, 'csrftoken');
+  actor.cookie = `csrftoken=${actor.token}; sessionid=${cookieValue(response.headers, 'sessionid')}`;
+  test('login rotates the CSRF token', () => require('assert').notEqual(actor.token, initial));
+}}
+
+### Assert: each session identifies the correct participant
+# @loop for actor of actors
+# @no-cookie-jar
+GET {{api}}/me/v1
+Cookie: {{actor.cookie}}
+
+?? status == 200
+{{
+  const assert = require('assert/strict');
+  test('account summary', () => {
+    assert.equal(response.parsedBody.email, actor.email);
+    assert.equal(response.parsedBody.type, actor.role);
+    assert(!('password' in response.parsedBody));
+  });
+  // Arrange 96 business scenarios. Each scenario has an independent project.
+  const scenarios = [];
+  for (const sort of ['total_price', 'price_per_watt', 'warranty_years']) {
+    for (const winnerFirst of [false, true]) {
+      for (const sameInstaller of [false, true]) {
+        for (const editWinner of [false, true]) {
+          for (const withdrawOther of [false, true]) {
+            for (const tie of [false, true]) {
+              scenarios.push({sort, winnerFirst, sameInstaller, editWinner, withdrawOther, tie});
+            }
+          }
+        }
+      }
+    }
+  }
+  exports.scenarios = scenarios;
+  exports.owner = actors[0];
+  exports.neighbor = actors[1];
+  exports.seller = actors[2];
+  exports.rival = actors[3];
+}}
+
+### Reference data for project creation
+GET {{api}}/locations/v1/states?code=MA&size=1
+Cookie: {{owner.cookie}}
+
+?? status == 200
+?? js response.parsedBody.items[0].name == Massachusetts
+
+### Installer reads roof choices
+GET {{api}}/projects/v1/roof-types
+Cookie: {{seller.cookie}}
+
+?? status == 200
+?? js response.parsedBody.roof_types.some(x=>x.value==='metal') == true
+
+### Arrange: create the projects and retain server IDs
+# @loop for scenario of scenarios
+POST {{api}}/homeowner/v1/projects
+Cookie: {{owner.cookie}}
+X-CSRFToken: {{owner.token}}
+Content-Type: application/json
+
+{{JSON.stringify(projectFields)}}
+
+?? status == 201
+?? body revision == 1
+?? body status == open
+{{
+  scenario.project = response.parsedBody.id;
+  scenario.winner = {actor: seller, price: '21000.00', warranty: 12, status: 'pending'};
+  scenario.other = {
+    actor: scenario.sameInstaller ? seller : rival,
+    price: scenario.tie ? '21000.00' : '18750.00', warranty: scenario.tie ? 12 : 20,
+    status: 'pending'
+  };
+}}
+
+### Owner sees all 96 projects in stable order
+GET {{api}}/v1/projects?size=100
+Cookie: {{owner.cookie}}
+
+?? status == 200
+{{
+  test('owner project scope', () => require('assert/strict').deepEqual(
+    response.parsedBody.items.map(item => item.id), scenarios.map(s => s.project)
+  ));
+  exports.offers = scenarios.flatMap(s => {
+    const choices = s.winnerFirst ? [s.winner, s.other] : [s.other, s.winner];
+    return choices.map(quote => ({project: s.project, quote}));
+  });
+  exports.edits = scenarios.filter(s => s.editWinner);
+  exports.withdrawals = scenarios.filter(s => s.withdrawOther);
+}}
+
+### Neighbor sees no homeowner projects
+GET {{api}}/v1/projects
+Cookie: {{neighbor.cookie}}
+
+?? status == 200
+?? js response.parsedBody.items.length == 0
+
+### Installer sees open projects without private fields
+GET {{api}}/v1/projects?state=MA&size=100
+Cookie: {{seller.cookie}}
+
+?? status == 200
+{{
+  const assert = require('assert/strict');
+  test('open project visibility', () => {
+    assert.deepEqual(response.parsedBody.items.map(p => p.id), scenarios.map(s => s.project));
+    for (const project of response.parsedBody.items) {
+      assert.equal(project.zip_code, '02108');
+      assert(!('street_address' in project || 'note' in project));
+    }
+  });
+}}
+
+### Submit two offers per project in the specified order
+# @loop for entry of offers
+POST {{api}}/installer/v1/projects/{{entry.project}}/quotes
+Cookie: {{entry.quote.actor.cookie}}
+X-CSRFToken: {{entry.quote.actor.token}}
+Content-Type: application/json
+
+{{JSON.stringify({...terms, expected_project_revision:1, total_price:entry.quote.price, warranty_years:entry.quote.warranty})}}
+
+?? status == 201
+?? body status == pending
+{{
+  entry.quote.id = response.parsedBody.id;
+  entry.quote.revision = 1;
+  test('backend calculates the display price', () => require('assert/strict').equal(
+    Number(response.parsedBody.price_per_watt), Number(entry.quote.price) / 7500
+  ));
+}}
+
+### Replace the selected offer terms in half of the scenarios
+# @loop for scenario of edits
+PUT {{api}}/installer/v1/quotes/{{scenario.winner.id}}/edit
+Cookie: {{seller.cookie}}
+X-CSRFToken: {{seller.token}}
+Content-Type: application/json
+
+{{JSON.stringify({...terms, message:'Edited before review'})}}
+
+?? status == 200
+?? body message == Edited before review
+{{
+  scenario.winner.revision = 2;
+}}
+
+### Withdraw the alternative before review
+# @loop for scenario of withdrawals
+DELETE {{api}}/installer/v1/quotes/{{scenario.other.id}}/withdraw
+Cookie: {{scenario.other.actor.cookie}}
+X-CSRFToken: {{scenario.other.actor.token}}
+
+?? status == 204
+{{
+  scenario.other.status = 'withdrawn';
+}}
+
+### Cannot accept a withdrawn alternative on an open project
+# @loop for scenario of withdrawals
+POST {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes/{{scenario.other.id}}/accept
+Cookie: {{owner.cookie}}
+X-CSRFToken: {{owner.token}}
+Content-Type: application/json
+
+{"expected_quote_revision":1}
+
+?? status == 409
+
+### Cannot accept the earlier revision after an edit
+# @loop for scenario of edits
+POST {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes/{{scenario.winner.id}}/accept
+Cookie: {{owner.cookie}}
+X-CSRFToken: {{owner.token}}
+Content-Type: application/json
+
+{"expected_quote_revision":1}
+
+?? status == 409
+
+### Cross-project selection fails even for the owner of both projects
+# @loop for scenario of scenarios
+POST {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes/{{scenarios[($index+1)%scenarios.length].winner.id}}/accept
+Cookie: {{owner.cookie}}
+X-CSRFToken: {{owner.token}}
+Content-Type: application/json
+
+{"expected_quote_revision":1}
+
+?? status == 404
+
+### Another homeowner cannot accept
+# @loop for scenario of scenarios
+POST {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes/{{scenario.winner.id}}/accept
+Cookie: {{neighbor.cookie}}
+X-CSRFToken: {{neighbor.token}}
+Content-Type: application/json
+
+{"expected_quote_revision":{{scenario.winner.revision}}}
+
+?? status == 404
+
+### The submitter cannot accept
+# @loop for scenario of scenarios
+POST {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes/{{scenario.winner.id}}/accept
+Cookie: {{seller.cookie}}
+X-CSRFToken: {{seller.token}}
+Content-Type: application/json
+
+{"expected_quote_revision":{{scenario.winner.revision}}}
+
+?? status == 403
+
+### Pending quotes never release the street address
+# @loop for scenario of scenarios
+GET {{api}}/installer/v1/quotes/{{scenario.winner.id}}/address
+Cookie: {{seller.cookie}}
+
+?? status == 404
+
+### Compare both offers after the rejected decisions
+# @loop for scenario of scenarios
+GET {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes?sort={{scenario.sort}}
+Cookie: {{owner.cookie}}
+
+?? status == 200
+?? header cache-control contains no-store
+{{
+  const assert = require('assert/strict');
+  const expected = [scenario.winner, scenario.other].sort((a, b) => {
+    const difference = scenario.sort === 'warranty_years' ? b.warranty - a.warranty : Number(a.price) - Number(b.price);
+    return difference || a.id - b.id;
+  });
+  test('comparison order, status and revision', () => {
+    assert.equal(response.parsedBody.items.length, 2);
+    response.parsedBody.items.forEach((item, index) => {
+      assert.equal(item.id, expected[index].id);
+      assert.equal(item.revision, expected[index].revision);
+      assert.equal(item.status, expected[index].status);
+    });
+  });
+  scenario.reviewed = response.parsedBody.items.find(q => q.id === scenario.winner.id).revision;
+}}
+
+### Accept the reviewed revision
+# @loop for scenario of scenarios
+POST {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes/{{scenario.winner.id}}/accept
+Cookie: {{owner.cookie}}
+X-CSRFToken: {{owner.token}}
+Content-Type: application/json
+
+{"expected_quote_revision":{{scenario.reviewed}}}
+
+?? status == 204
+
+### Repeating the decision does not reopen the project
+# @loop for scenario of scenarios
+POST {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes/{{scenario.winner.id}}/accept
+Cookie: {{owner.cookie}}
+X-CSRFToken: {{owner.token}}
+Content-Type: application/json
+
+{"expected_quote_revision":{{scenario.reviewed}}}
+
+?? status == 409
+
+### The owner cannot switch winners
+# @loop for scenario of scenarios
+POST {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes/{{scenario.other.id}}/accept
+Cookie: {{owner.cookie}}
+X-CSRFToken: {{owner.token}}
+Content-Type: application/json
+
+{"expected_quote_revision":1}
+
+?? status == 409
+
+### A closed project refuses new offers
+# @loop for scenario of scenarios
+POST {{api}}/installer/v1/projects/{{scenario.project}}/quotes
+Cookie: {{rival.cookie}}
+X-CSRFToken: {{rival.token}}
+Content-Type: application/json
+
+{{JSON.stringify({...terms, expected_project_revision:1})}}
+
+?? status == 409
+
+### The winning installer receives only the street address
+# @loop for scenario of scenarios
+GET {{api}}/installer/v1/quotes/{{scenario.winner.id}}/address
+Cookie: {{seller.cookie}}
+
+?? status == 200
+?? header cache-control contains no-store
+{{
+  test('address contract', () => require('assert/strict').deepEqual(
+    response.parsedBody, {street_address: projectFields.street_address}
+  ));
+}}
+
+### The other offer does not release the address, even for the same installer
+# @loop for scenario of scenarios
+GET {{api}}/installer/v1/quotes/{{scenario.other.id}}/address
+Cookie: {{scenario.other.actor.cookie}}
+
+?? status == 404
+
+### A different installer cannot read the winner's address
+# @loop for scenario of scenarios
+GET {{api}}/installer/v1/quotes/{{scenario.winner.id}}/address
+Cookie: {{rival.cookie}}
+
+?? status == 404
+
+### The final comparison has exactly one winner and preserves revisions
+# @loop for scenario of scenarios
+GET {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes
+Cookie: {{owner.cookie}}
+
+?? status == 200
+{{
+  const assert = require('assert/strict');
+  test('final quote states and revisions', () => {
+    const rows = response.parsedBody.items;
+    assert.equal(rows.length, 2);
+    const winner = rows.find(q => q.id === scenario.winner.id);
+    const other = rows.find(q => q.id === scenario.other.id);
+    assert.equal(winner.status, 'accepted');
+    assert.equal(winner.revision, scenario.reviewed);
+    assert.equal(other.status, scenario.withdrawOther ? 'withdrawn' : 'declined');
+    assert.equal(other.revision, 1);
+  });
+}}
+
+### The installer list applies project, status and ownership before pagination
+# @loop for scenario of scenarios
+GET {{api}}/installer/v1/quotes?project_id={{scenario.project}}&status=accepted&size=1
+Cookie: {{seller.cookie}}
+
+?? status == 200
+{{
+  const assert = require('assert/strict');
+  test('only the winner matches', () => {
+    assert.deepEqual(response.parsedBody.items.map(q => q.id), [scenario.winner.id]);
+    assert.equal(response.parsedBody.next_page, null);
+  });
+}}
+
+### Accepted quote detail keeps the address private
+# @loop for scenario of scenarios
+GET {{api}}/installer/v1/quotes/{{scenario.winner.id}}
+Cookie: {{seller.cookie}}
+
+?? status == 200
+?? body status == accepted
+{{
+  test('quote detail omits private project fields', () => {
+    require('assert')(!('street_address' in response.parsedBody || 'note' in response.parsedBody));
+  });
+}}
+
+### The installer cannot withdraw the winning quote
+# @loop for scenario of scenarios
+DELETE {{api}}/installer/v1/quotes/{{scenario.winner.id}}/withdraw
+Cookie: {{seller.cookie}}
+X-CSRFToken: {{seller.token}}
+
+?? status == 409
+
+### The installer cannot edit a declined or withdrawn alternative
+# @loop for scenario of scenarios
+PUT {{api}}/installer/v1/quotes/{{scenario.other.id}}/edit
+Cookie: {{scenario.other.actor.cookie}}
+X-CSRFToken: {{scenario.other.actor.token}}
+Content-Type: application/json
+
+{{JSON.stringify(terms)}}
+
+?? status == 409
+
+### The homeowner cannot delete a closed project
+# @loop for scenario of scenarios
+DELETE {{api}}/homeowner/v1/projects/{{scenario.project}}/delete?expected_revision=1
+Cookie: {{owner.cookie}}
+X-CSRFToken: {{owner.token}}
+
+?? status == 409
+
+### Closed projects disappear from installer discovery
+GET {{api}}/v1/projects?state=MA
+Cookie: {{rival.cookie}}
+
+?? status == 200
+?? js response.parsedBody.items.length == 0
+
+### All closed projects remain visible to the owner
+GET {{api}}/v1/projects?size=100
+Cookie: {{owner.cookie}}
+
+?? status == 200
+{{
+  const assert = require('assert/strict');
+  test('all projects closed at original revision', () => {
+    assert.deepEqual(response.parsedBody.items.map(p => p.id), scenarios.map(s => s.project));
+    assert(response.parsedBody.items.every(p => p.status === 'closed' && p.revision === 1));
+  });
+}}

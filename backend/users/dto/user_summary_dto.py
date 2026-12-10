@@ -1,5 +1,6 @@
 from typing import Literal, TypedDict
 
+from users.access.actor import Role
 from users.models import User
 
 
@@ -11,11 +12,11 @@ class UserSummaryFields(TypedDict):
 
 
 class HomeownerUserSummaryDTO(UserSummaryFields):
-    type: Literal["homeowner"]
+    type: Literal[Role.HOMEOWNER]
 
 
 class InstallerUserSummaryDTO(UserSummaryFields):
-    type: Literal["installer"]
+    type: Literal[Role.INSTALLER]
     company_name: str | None
 
 
@@ -30,5 +31,9 @@ def from_user(user: User) -> UserSummaryDTO:
         "surname": user.surname,
     }
     if user.homeowner_id is not None:
-        return {**fields, "type": "homeowner"}
-    return {**fields, "type": "installer", "company_name": user.installer.company_name}
+        return {**fields, "type": Role.HOMEOWNER}
+    return {
+        **fields,
+        "type": Role.INSTALLER,
+        "company_name": user.installer.company_name,
+    }

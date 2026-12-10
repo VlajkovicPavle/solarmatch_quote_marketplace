@@ -42,11 +42,13 @@ Invalid input raises `pydantic.ValidationError`. Do not log raw error details;
 they can contain the password.
 
 The service returns the new `User`. It uses Django's password hash and inserts
-one profile and one account in one transaction. A duplicate email raises
-`django.db.IntegrityError` from `users_email_ci_unique`, including when two
-transactions race. An account insert failure also rolls back the profile.
-Only the outermost commit triggers the `INFO` message with the account ID and
-account type. This service does not create a session.
+one profile and one account in one transaction. An account insert failure also
+rolls back the profile. The service translates only a PostgreSQL `UniqueViolation`
+on `users_email_ci_unique` into `users.exceptions.duplicate_email.DuplicateEmail`.
+This also applies when two transactions race. Other database errors propagate.
+Only the outermost commit triggers the JSON `INFO` message. It contains
+`event: account_create`, `outcome: success`, `user_id`, and `role`.
+This service does not create a session.
 
 ## User lookup and summary
 
@@ -81,8 +83,8 @@ Django rotates the CSRF token at login and sends the `csrftoken` cookie.
 `SessionMiddleware` supplies the session. `AuthenticationMiddleware` supplies
 the user. `SessionLoginRequiredMiddleware` requires an authenticated user for
 each resolved view by default. It returns an empty `401` response without a redirect.
-The public `/api/public/v1/health` view uses `login_not_required` and `csrf_exempt`. It accepts
-GET and HEAD and rejects other methods with `405`.
+`GET /api/public/v1/health` requires neither a session nor a CSRF token. A POST without a valid CSRF token returns `403`.
+For any method other than GET, the view returns `405` with `Allow: GET` if the request passes CSRF validation.
 
 `users.session.session_backend.SessionBackend` calls `find_user(UserFilters.ById(user_id=user_id))`
 to restore the user by primary key. It does not verify credentials or require a
@@ -128,7 +130,7 @@ checks the media type. Registration accepts the account fields described above.
 Login accepts only `email` and `password`. Malformed JSON or a body that fails
 DTO validation returns `400`.
 These responses use the [HTTP error format](http-errors.md).
-Only the `users_email_ci_unique` conflict returns `409`. Incorrect credentials
+The registration view returns `409` only for `DuplicateEmail`. Incorrect credentials
 return `401`. Both responses have an empty body. A protected route without a
 valid session returns an empty `401` before the CSRF check.
 

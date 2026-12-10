@@ -7,6 +7,8 @@ from infrastructure.models.base_entity import BaseEntity
 from users.models.homeowner_users_models import HomeownerUser
 from users.models.installer_users_models import InstallerUser
 
+EMAIL_UNIQUE_CONSTRAINT = "users_email_ci_unique"
+
 
 class User(AbstractBaseUser, BaseEntity):
     last_login = None
@@ -45,7 +47,7 @@ class User(AbstractBaseUser, BaseEntity):
                 ),
                 name="users_exactly_one_profile",
             ),
-            models.UniqueConstraint(Lower("email"), name="users_email_ci_unique"),
+            models.UniqueConstraint(Lower("email"), name=EMAIL_UNIQUE_CONSTRAINT),
             models.CheckConstraint(
                 condition=~models.Q(name=""), name="users_name_not_empty"
             ),

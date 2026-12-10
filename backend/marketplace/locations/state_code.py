@@ -1,0 +1,1 @@
+STATE_CODE_PATTERN = r"^[A-Z]{2}$"
