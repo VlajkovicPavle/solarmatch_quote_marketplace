@@ -1,0 +1,33 @@
+@font-face {
+  font-family: 'IBM Plex Sans Variable';
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url('@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2')
+    format('woff2');
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--sm-text);
+  background: var(--sm-bg);
+  font: var(--sm-font-body) / var(--sm-leading-body) var(--sm-font-family);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: var(--sm-focus-width) solid var(--sm-focus);
+  outline-offset: var(--sm-focus-offset);
+}

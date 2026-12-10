@@ -6,6 +6,7 @@ project:
   contributor_guide: docs/how-to-build-a-feature.md
 
 modules:
+  frontend: frontend/README.md
   backend/users: backend/users/README.md
   backend/infrastructure: backend/infrastructure/README.md
   backend/marketplace/locations: backend/marketplace/locations/README.md

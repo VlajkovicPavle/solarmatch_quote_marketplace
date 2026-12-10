@@ -26,10 +26,21 @@ Homeowners publish solar projects, compare quotes, and accept one offer. Install
 
 8. Open <http://127.0.0.1:8000/api/public/v1/health>. The API returns `{"status": "ok"}`.
 
+9. With Node.js 22.13+ LTS and npm, start the Vue client in a second terminal:
+
+   ```sh
+   cd frontend
+   cp -n .env.example .env
+   npm ci
+   npm run dev
+   ```
+
+10. Open <http://127.0.0.1:5173/>. See the [frontend guide](frontend/README.md) for checks and the API proxy.
+
 [Documentation index: architecture, module contracts, tests, and contributor guide](docs_index.yaml)
 
 ## TODO
 
-- [ ] Add the Vue client and its tests.
+- [ ] Add the marketplace screens and their Vitest tests to the Vue scaffold.
 - [ ] Start the client, API, and database with one Compose command.
 - [ ] Add a command to load demo data and an account for each role.

@@ -13,8 +13,11 @@ SolarMatch is a modular monolith. One Django process serves the API. Two Django 
 | [Projects](../backend/marketplace/projects/README.md) | Homeowner project writes and role-specific project reads. |
 | [Quotes](../backend/marketplace/quotes/README.md) | Installer offers, price per watt, homeowner comparison, and address access. |
 | [Actions](../backend/marketplace/actions/README.md) | Quote acceptance. One transaction changes both the project and its quotes. |
+| [Vue client](../frontend/README.md) | Browser routes, component state, theme, and user feedback. |
 
 Product code follows the Django app, then the feature. Routes, migrations, and model discovery belong to the app. See the [source layout](how-to-build-a-feature.md#source-layout).
+
+The client's public `/` route uses Vue Router. The Vite development server forwards the configured browser API prefix (normally `/api`) to Django's `/api` routes. Django owns session identity, access rules, and product calculations.
 
 ## Request and data flow
 

@@ -1,0 +1,5 @@
+/mockups/
+/node_modules/
+/dist/
+/coverage/
+*.tsbuildinfo
