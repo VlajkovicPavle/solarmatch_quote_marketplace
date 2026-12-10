@@ -1,11 +1,20 @@
-# httpyac 6.16.7. Use a fresh, disposable backend on this loopback port.
-# From the repository root:
-# npx --yes httpyac@6.16.7 send backend/marketplace/tests/actions/e2e/marketplace-smoke.http --all --bail -o none
+# httpyac 6.16.7. Use a fresh database. Installer discovery expects no other open projects.
+# From the repository root, in a dedicated shell:
+# export POSTGRES_DB=smoke POSTGRES_USER=postgres POSTGRES_HOST=127.0.0.1
+# export POSTGRES_PASSWORD=$(openssl rand -hex 24) DJANGO_SECRET_KEY=$(openssl rand -hex 32)
+# db=$(docker run --rm -d --tmpfs /var/lib/postgresql/data -p 127.0.0.1::5432 -e POSTGRES_DB -e POSTGRES_PASSWORD postgres:17)
+# export POSTGRES_PORT=$(docker port "$db" 5432/tcp | cut -d: -f2)
+# Wait for `docker exec "$db" pg_isready -h 127.0.0.1 -U postgres` to report "accepting connections".
+# uv run --locked python backend/manage.py migrate
+# uv run --locked python backend/manage.py runserver 127.0.0.1:18763 --noreload &
+# server=$!
+# Optional: enable the closure fault ONLY on this disposable database:
+# docker exec "$db" psql -U postgres -d smoke -c "ALTER TABLE projects ADD CONSTRAINT smoke_closure_fault CHECK (status <> 'closed' OR note IS DISTINCT FROM 'Smoke: closure fault')"
+# If you enable the fault, append `--var withClosureFault=yes` to the command below.
+# npx --yes httpyac@6.16.7 send backend/marketplace/tests/actions/e2e/marketplace-smoke.http --all --bail -o short --output-failed short
+# Cleanup: kill "$server"; docker stop "$db"
 # Run the whole file in order. Each actor uses a separate session.
 @api = http://127.0.0.1:18763/api
-{{
-  httpRegion.metaData.noCookieJar = true;
-}}
 
 ### Arrange: verify the backend and define the participants
 GET {{api}}/public/v1/health
@@ -62,6 +71,7 @@ Cookie: csrftoken={{initial}}
 ?? status == 401
 
 ### Duplicate email
+# @no-cookie-jar
 POST {{api}}/public/v1/register
 Cookie: csrftoken={{initial}}
 X-CSRFToken: {{initial}}
@@ -72,6 +82,7 @@ Content-Type: application/json
 ?? status == 409
 
 ### Bad credentials
+# @no-cookie-jar
 POST {{api}}/public/v1/login
 Cookie: csrftoken={{initial}}
 X-CSRFToken: {{initial}}
@@ -135,6 +146,7 @@ Cookie: {{actor.cookie}}
 }}
 
 ### Reference data for project creation
+# @no-cookie-jar
 GET {{api}}/locations/v1/states?code=MA&size=1
 Cookie: {{owner.cookie}}
 
@@ -142,6 +154,7 @@ Cookie: {{owner.cookie}}
 ?? js response.parsedBody.items[0].name == Massachusetts
 
 ### Installer reads roof choices
+# @no-cookie-jar
 GET {{api}}/projects/v1/roof-types
 Cookie: {{seller.cookie}}
 
@@ -149,6 +162,7 @@ Cookie: {{seller.cookie}}
 ?? js response.parsedBody.roof_types.some(x=>x.value==='metal') == true
 
 ### Arrange: create the projects and retain server IDs
+# @no-cookie-jar
 # @loop for scenario of scenarios
 POST {{api}}/homeowner/v1/projects
 Cookie: {{owner.cookie}}
@@ -162,15 +176,17 @@ Content-Type: application/json
 ?? body status == open
 {{
   scenario.project = response.parsedBody.id;
-  scenario.winner = {actor: seller, price: '21000.00', warranty: 12, status: 'pending'};
+  scenario.winner = {actor: seller, price: '21000.00', size:'7.5', warranty: 12, status: 'pending'};
   scenario.other = {
     actor: scenario.sameInstaller ? seller : rival,
-    price: scenario.tie ? '21000.00' : '18750.00', warranty: scenario.tie ? 12 : 20,
+    price: scenario.tie ? '21000.00' : '18750.00', size: scenario.tie ? '7.5' : '5.0',
+    warranty: scenario.tie ? 12 : 20,
     status: 'pending'
   };
 }}
 
 ### Owner sees all 96 projects in stable order
+# @no-cookie-jar
 GET {{api}}/v1/projects?size=100
 Cookie: {{owner.cookie}}
 
@@ -185,9 +201,25 @@ Cookie: {{owner.cookie}}
   });
   exports.edits = scenarios.filter(s => s.editWinner);
   exports.withdrawals = scenarios.filter(s => s.withdrawOther);
+  exports.badDecisions = [
+    '{}', 'null', '[1]', '{',
+    ...[null, false, true, 0, -1, 1.5, '1', [], {}].map(value =>
+      JSON.stringify({expected_quote_revision: value})),
+    JSON.stringify({expected_quote_revision: 1, status: 'accepted'})
+  ];
+  exports.references = new Set();
+  exports.checkError = (body, code, message) => {
+    const assert = require('assert/strict');
+    assert.deepEqual(Object.keys(body), ['error']);
+    assert.deepEqual(Object.keys(body.error).sort(), ['code', 'message', 'reference_id']);
+    assert.equal(body.error.code, code);
+    assert.equal(body.error.message, message);
+    assert.match(body.error.reference_id, /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
+  };
 }}
 
 ### Neighbor sees no homeowner projects
+# @no-cookie-jar
 GET {{api}}/v1/projects
 Cookie: {{neighbor.cookie}}
 
@@ -195,6 +227,7 @@ Cookie: {{neighbor.cookie}}
 ?? js response.parsedBody.items.length == 0
 
 ### Installer sees open projects without private fields
+# @no-cookie-jar
 GET {{api}}/v1/projects?state=MA&size=100
 Cookie: {{seller.cookie}}
 
@@ -211,13 +244,14 @@ Cookie: {{seller.cookie}}
 }}
 
 ### Submit two offers per project in the specified order
+# @no-cookie-jar
 # @loop for entry of offers
 POST {{api}}/installer/v1/projects/{{entry.project}}/quotes
 Cookie: {{entry.quote.actor.cookie}}
 X-CSRFToken: {{entry.quote.actor.token}}
 Content-Type: application/json
 
-{{JSON.stringify({...terms, expected_project_revision:1, total_price:entry.quote.price, warranty_years:entry.quote.warranty})}}
+{{JSON.stringify({...terms, expected_project_revision:1, total_price:entry.quote.price, system_size_kw:entry.quote.size, warranty_years:entry.quote.warranty})}}
 
 ?? status == 201
 ?? body status == pending
@@ -225,11 +259,12 @@ Content-Type: application/json
   entry.quote.id = response.parsedBody.id;
   entry.quote.revision = 1;
   test('backend calculates the display price', () => require('assert/strict').equal(
-    Number(response.parsedBody.price_per_watt), Number(entry.quote.price) / 7500
+    Number(response.parsedBody.price_per_watt), Number(entry.quote.price) / (1000 * Number(entry.quote.size))
   ));
 }}
 
 ### Replace the selected offer terms in half of the scenarios
+# @no-cookie-jar
 # @loop for scenario of edits
 PUT {{api}}/installer/v1/quotes/{{scenario.winner.id}}/edit
 Cookie: {{seller.cookie}}
@@ -245,6 +280,7 @@ Content-Type: application/json
 }}
 
 ### Withdraw the alternative before review
+# @no-cookie-jar
 # @loop for scenario of withdrawals
 DELETE {{api}}/installer/v1/quotes/{{scenario.other.id}}/withdraw
 Cookie: {{scenario.other.actor.cookie}}
@@ -256,6 +292,7 @@ X-CSRFToken: {{scenario.other.actor.token}}
 }}
 
 ### Cannot accept a withdrawn alternative on an open project
+# @no-cookie-jar
 # @loop for scenario of withdrawals
 POST {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes/{{scenario.other.id}}/accept
 Cookie: {{owner.cookie}}
@@ -267,6 +304,7 @@ Content-Type: application/json
 ?? status == 409
 
 ### Cannot accept the earlier revision after an edit
+# @no-cookie-jar
 # @loop for scenario of edits
 POST {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes/{{scenario.winner.id}}/accept
 Cookie: {{owner.cookie}}
@@ -278,6 +316,7 @@ Content-Type: application/json
 ?? status == 409
 
 ### Cross-project selection fails even for the owner of both projects
+# @no-cookie-jar
 # @loop for scenario of scenarios
 POST {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes/{{scenarios[($index+1)%scenarios.length].winner.id}}/accept
 Cookie: {{owner.cookie}}
@@ -288,7 +327,91 @@ Content-Type: application/json
 
 ?? status == 404
 
+### Malformed decisions produce distinct, sanitized error references
+# @loop for payload of badDecisions
+# @no-cookie-jar
+POST {{api}}/homeowner/v1/projects/{{scenarios[0].project}}/quotes/{{scenarios[0].winner.id}}/accept
+Cookie: {{owner.cookie}}
+X-CSRFToken: {{owner.token}}
+Content-Type: application/json
+
+{{payload}}
+
+?? status == 400
+{{
+  test('bad request envelope', () => {
+    checkError(response.parsedBody, 'bad_request', 'Invalid request.');
+    const reference = response.parsedBody.error.reference_id;
+    require('assert')(!references.has(reference));
+    references.add(reference);
+  });
+}}
+
+### Revision belongs in the body, and no query parameters are accepted
+# @no-cookie-jar
+POST {{api}}/homeowner/v1/projects/{{scenarios[0].project}}/quotes/{{scenarios[0].winner.id}}/accept?expected_quote_revision=1
+Cookie: {{owner.cookie}}
+X-CSRFToken: {{owner.token}}
+Content-Type: application/json
+
+{"expected_quote_revision":1}
+
+?? status == 400
+
+### A signed-out decision fails before CSRF validation
+# @no-cookie-jar
+POST {{api}}/homeowner/v1/projects/{{scenarios[0].project}}/quotes/{{scenarios[0].winner.id}}/accept
+Content-Type: application/json
+
+{"expected_quote_revision":1}
+
+?? status == 401
+
+### A signed-in decision requires the CSRF header
+# @no-cookie-jar
+POST {{api}}/homeowner/v1/projects/{{scenarios[0].project}}/quotes/{{scenarios[0].winner.id}}/accept
+Cookie: {{owner.cookie}}
+Content-Type: application/json
+
+{"expected_quote_revision":1}
+
+?? status == 403
+
+### The acceptance route accepts only POST
+# @no-cookie-jar
+GET {{api}}/homeowner/v1/projects/{{scenarios[0].project}}/quotes/{{scenarios[0].winner.id}}/accept
+Cookie: {{owner.cookie}}
+
+?? status == 405
+?? header allow == POST
+
+### An absent project has no acceptance target
+# @no-cookie-jar
+POST {{api}}/homeowner/v1/projects/0/quotes/{{scenarios[0].winner.id}}/accept
+Cookie: {{owner.cookie}}
+X-CSRFToken: {{owner.token}}
+Content-Type: application/json
+
+{"expected_quote_revision":1}
+
+?? status == 404
+{{
+  test('missing project envelope', () => checkError(response.parsedBody, 'not_found', 'Resource not found.'));
+}}
+
+### An absent quote on an open project returns the same error
+# @no-cookie-jar
+POST {{api}}/homeowner/v1/projects/{{scenarios[0].project}}/quotes/0/accept
+Cookie: {{owner.cookie}}
+X-CSRFToken: {{owner.token}}
+Content-Type: application/json
+
+{"expected_quote_revision":1}
+
+?? status == 404
+
 ### Another homeowner cannot accept
+# @no-cookie-jar
 # @loop for scenario of scenarios
 POST {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes/{{scenario.winner.id}}/accept
 Cookie: {{neighbor.cookie}}
@@ -300,6 +423,7 @@ Content-Type: application/json
 ?? status == 404
 
 ### The submitter cannot accept
+# @no-cookie-jar
 # @loop for scenario of scenarios
 POST {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes/{{scenario.winner.id}}/accept
 Cookie: {{seller.cookie}}
@@ -311,6 +435,7 @@ Content-Type: application/json
 ?? status == 403
 
 ### Pending quotes never release the street address
+# @no-cookie-jar
 # @loop for scenario of scenarios
 GET {{api}}/installer/v1/quotes/{{scenario.winner.id}}/address
 Cookie: {{seller.cookie}}
@@ -318,6 +443,7 @@ Cookie: {{seller.cookie}}
 ?? status == 404
 
 ### Compare both offers after the rejected decisions
+# @no-cookie-jar
 # @loop for scenario of scenarios
 GET {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes?sort={{scenario.sort}}
 Cookie: {{owner.cookie}}
@@ -327,7 +453,12 @@ Cookie: {{owner.cookie}}
 {{
   const assert = require('assert/strict');
   const expected = [scenario.winner, scenario.other].sort((a, b) => {
-    const difference = scenario.sort === 'warranty_years' ? b.warranty - a.warranty : Number(a.price) - Number(b.price);
+    const rank = q => {
+      if (scenario.sort === 'warranty_years') return -q.warranty;
+      if (scenario.sort === 'price_per_watt') return Number(q.price) / Number(q.size);
+      return Number(q.price);
+    };
+    const difference = rank(a) - rank(b);
     return difference || a.id - b.id;
   });
   test('comparison order, status and revision', () => {
@@ -342,6 +473,7 @@ Cookie: {{owner.cookie}}
 }}
 
 ### Accept the reviewed revision
+# @no-cookie-jar
 # @loop for scenario of scenarios
 POST {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes/{{scenario.winner.id}}/accept
 Cookie: {{owner.cookie}}
@@ -353,6 +485,7 @@ Content-Type: application/json
 ?? status == 204
 
 ### Repeating the decision does not reopen the project
+# @no-cookie-jar
 # @loop for scenario of scenarios
 POST {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes/{{scenario.winner.id}}/accept
 Cookie: {{owner.cookie}}
@@ -364,6 +497,7 @@ Content-Type: application/json
 ?? status == 409
 
 ### The owner cannot switch winners
+# @no-cookie-jar
 # @loop for scenario of scenarios
 POST {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes/{{scenario.other.id}}/accept
 Cookie: {{owner.cookie}}
@@ -375,6 +509,7 @@ Content-Type: application/json
 ?? status == 409
 
 ### A closed project refuses new offers
+# @no-cookie-jar
 # @loop for scenario of scenarios
 POST {{api}}/installer/v1/projects/{{scenario.project}}/quotes
 Cookie: {{rival.cookie}}
@@ -386,6 +521,7 @@ Content-Type: application/json
 ?? status == 409
 
 ### The winning installer receives only the street address
+# @no-cookie-jar
 # @loop for scenario of scenarios
 GET {{api}}/installer/v1/quotes/{{scenario.winner.id}}/address
 Cookie: {{seller.cookie}}
@@ -399,6 +535,7 @@ Cookie: {{seller.cookie}}
 }}
 
 ### The other offer does not release the address, even for the same installer
+# @no-cookie-jar
 # @loop for scenario of scenarios
 GET {{api}}/installer/v1/quotes/{{scenario.other.id}}/address
 Cookie: {{scenario.other.actor.cookie}}
@@ -406,6 +543,7 @@ Cookie: {{scenario.other.actor.cookie}}
 ?? status == 404
 
 ### A different installer cannot read the winner's address
+# @no-cookie-jar
 # @loop for scenario of scenarios
 GET {{api}}/installer/v1/quotes/{{scenario.winner.id}}/address
 Cookie: {{rival.cookie}}
@@ -413,6 +551,7 @@ Cookie: {{rival.cookie}}
 ?? status == 404
 
 ### The final comparison has exactly one winner and preserves revisions
+# @no-cookie-jar
 # @loop for scenario of scenarios
 GET {{api}}/homeowner/v1/projects/{{scenario.project}}/quotes
 Cookie: {{owner.cookie}}
@@ -433,6 +572,7 @@ Cookie: {{owner.cookie}}
 }}
 
 ### The installer list applies project, status and ownership before pagination
+# @no-cookie-jar
 # @loop for scenario of scenarios
 GET {{api}}/installer/v1/quotes?project_id={{scenario.project}}&status=accepted&size=1
 Cookie: {{seller.cookie}}
@@ -447,6 +587,7 @@ Cookie: {{seller.cookie}}
 }}
 
 ### Accepted quote detail keeps the address private
+# @no-cookie-jar
 # @loop for scenario of scenarios
 GET {{api}}/installer/v1/quotes/{{scenario.winner.id}}
 Cookie: {{seller.cookie}}
@@ -460,6 +601,7 @@ Cookie: {{seller.cookie}}
 }}
 
 ### The installer cannot withdraw the winning quote
+# @no-cookie-jar
 # @loop for scenario of scenarios
 DELETE {{api}}/installer/v1/quotes/{{scenario.winner.id}}/withdraw
 Cookie: {{seller.cookie}}
@@ -468,6 +610,7 @@ X-CSRFToken: {{seller.token}}
 ?? status == 409
 
 ### The installer cannot edit a declined or withdrawn alternative
+# @no-cookie-jar
 # @loop for scenario of scenarios
 PUT {{api}}/installer/v1/quotes/{{scenario.other.id}}/edit
 Cookie: {{scenario.other.actor.cookie}}
@@ -479,6 +622,7 @@ Content-Type: application/json
 ?? status == 409
 
 ### The homeowner cannot delete a closed project
+# @no-cookie-jar
 # @loop for scenario of scenarios
 DELETE {{api}}/homeowner/v1/projects/{{scenario.project}}/delete?expected_revision=1
 Cookie: {{owner.cookie}}
@@ -487,6 +631,7 @@ X-CSRFToken: {{owner.token}}
 ?? status == 409
 
 ### Closed projects disappear from installer discovery
+# @no-cookie-jar
 GET {{api}}/v1/projects?state=MA
 Cookie: {{rival.cookie}}
 
@@ -494,6 +639,7 @@ Cookie: {{rival.cookie}}
 ?? js response.parsedBody.items.length == 0
 
 ### All closed projects remain visible to the owner
+# @no-cookie-jar
 GET {{api}}/v1/projects?size=100
 Cookie: {{owner.cookie}}
 
@@ -505,3 +651,380 @@ Cookie: {{owner.cookie}}
     assert(response.parsedBody.items.every(p => p.status === 'closed' && p.revision === 1));
   });
 }}
+
+### Arrange: derive the two installers' expected lists from submitted offers
+# @no-cookie-jar
+GET {{api}}/installer/v1/quotes?status=pending
+Cookie: {{rival.cookie}}
+
+?? status == 200
+?? js response.parsedBody.items.length == 0
+{{
+  const lists = [];
+  for (const scenario of scenarios) {
+    lists.push({id:scenario.winner.id, actor:seller, status:'accepted'});
+    lists.push({id:scenario.other.id, actor:scenario.other.actor,
+      status:scenario.withdrawOther ? 'withdrawn' : 'declined'});
+  }
+  const pages = [];
+  for (const actor of [seller, rival]) {
+    for (const status of ['', 'accepted', 'declined', 'withdrawn', 'pending']) {
+      const ids = lists.filter(row => row.actor.email === actor.email && (!status || row.status === status))
+        .map(row => row.id).sort((a, b) => a - b);
+      // Test every supported page size for populated lists, plus empty-list boundaries.
+      const sizes = ids.length ? Array.from({length:100}, (_, i) => i + 1) : [1, 25, 100];
+      for (const size of sizes) {
+        const last = Math.max(1, Math.ceil(ids.length / size));
+        for (const page of new Set([1, last, last + 1])) {
+          const query = `page=${page}&size=${size}${status ? '&status=' + status : ''}`;
+          pages.push({actor, query, page, size, ids:ids.slice((page - 1) * size, page * size),
+            next:page < last ? page + 1 : null});
+        }
+      }
+    }
+  }
+  exports.pages = pages;
+}}
+
+### Assert ownership, exact row order and metadata at each page boundary
+# @no-cookie-jar
+# @loop for sample of pages
+GET {{api}}/installer/v1/quotes?{{sample.query}}
+Cookie: {{sample.actor.cookie}}
+
+?? status == 200
+{{
+  const assert = require('assert/strict');
+  test(`${sample.actor.name} ${sample.query}`, () => {
+    const actual = response.parsedBody;
+    assert.deepEqual(actual.items.map(q => q.id), sample.ids);
+    assert.equal(actual.page, sample.page);
+    assert.equal(actual.size, sample.size);
+    assert.equal(actual.next_page, sample.next);
+  });
+}}
+
+### Arrange a project that has no quotes
+# @no-cookie-jar
+POST {{api}}/homeowner/v1/projects
+Cookie: {{neighbor.cookie}}
+X-CSRFToken: {{neighbor.token}}
+Content-Type: application/json
+
+{{JSON.stringify(projectFields)}}
+
+?? status == 201
+{{
+  exports.editable = response.parsedBody;
+  exports.invalidProjects = [
+    {state:'ZZ'}, {zip_code:'2108'}, {zip_code:2108}, {street_address:' '},
+    {roof_type:'unknown'}, {average_monthly_electric_bill:125}, {owner:owner.name}
+  ];
+  exports.invalidTerms = [
+    {system_size_kw:'0'}, {system_size_kw:'0.0009'}, {system_size_kw:'100.001'},
+    {total_price:'-0.01'}, {total_price:'1000000.01'}, {total_price:'0.001'},
+    {estimated_annual_production_kwh:'0'}, {panel_count:0}, {warranty_years:-1},
+    {panel_manufacturer:' '}, {price_per_watt:'0.01'}, {expected_project_revision:0}
+  ];
+}}
+
+### Invalid projects create no rows
+# @no-cookie-jar
+# @loop for invalid of invalidProjects
+POST {{api}}/homeowner/v1/projects
+Cookie: {{neighbor.cookie}}
+X-CSRFToken: {{neighbor.token}}
+Content-Type: application/json
+
+{{JSON.stringify({...projectFields, ...invalid})}}
+
+?? status == 400
+
+### Invalid offers create no quotes
+# @no-cookie-jar
+# @loop for invalid of invalidTerms
+POST {{api}}/installer/v1/projects/{{editable.id}}/quotes
+Cookie: {{seller.cookie}}
+X-CSRFToken: {{seller.token}}
+Content-Type: application/json
+
+{{JSON.stringify({...terms, expected_project_revision:editable.revision, ...invalid})}}
+
+?? status == 400
+
+### The quotes page for the open project stays empty
+# @no-cookie-jar
+GET {{api}}/homeowner/v1/projects/{{editable.id}}/quotes
+Cookie: {{neighbor.cookie}}
+
+?? status == 200
+?? js response.parsedBody.items.length == 0
+
+### An unchanged edit keeps the project revision
+# @no-cookie-jar
+PUT {{api}}/homeowner/v1/projects/{{editable.id}}/edit
+Cookie: {{neighbor.cookie}}
+X-CSRFToken: {{neighbor.token}}
+Content-Type: application/json
+
+{{JSON.stringify({...projectFields, expected_revision:editable.revision})}}
+
+?? status == 200
+?? body revision == 1
+
+### Change a private field and advance the revision once
+# @no-cookie-jar
+PUT {{api}}/homeowner/v1/projects/{{editable.id}}/edit
+Cookie: {{neighbor.cookie}}
+X-CSRFToken: {{neighbor.token}}
+Content-Type: application/json
+
+{{JSON.stringify({...projectFields, note:null, expected_revision:editable.revision})}}
+
+?? status == 200
+?? body revision == 2
+{{
+  exports.changed = response.parsedBody;
+}}
+
+### An installer cannot submit against the old project revision
+# @no-cookie-jar
+POST {{api}}/installer/v1/projects/{{editable.id}}/quotes
+Cookie: {{seller.cookie}}
+X-CSRFToken: {{seller.token}}
+Content-Type: application/json
+
+{{JSON.stringify({...terms, expected_project_revision:editable.revision})}}
+
+?? status == 409
+
+### The old project revision cannot authorize deletion
+# @no-cookie-jar
+DELETE {{api}}/homeowner/v1/projects/{{editable.id}}/delete?expected_revision={{editable.revision}}
+Cookie: {{neighbor.cookie}}
+X-CSRFToken: {{neighbor.token}}
+
+?? status == 409
+
+### A different homeowner cannot delete the project
+# @no-cookie-jar
+DELETE {{api}}/homeowner/v1/projects/{{editable.id}}/delete?expected_revision={{changed.revision}}
+Cookie: {{owner.cookie}}
+X-CSRFToken: {{owner.token}}
+
+?? status == 404
+
+### The owner can delete a quote-free project at its current revision
+# @no-cookie-jar
+DELETE {{api}}/homeowner/v1/projects/{{editable.id}}/delete?expected_revision={{changed.revision}}
+Cookie: {{neighbor.cookie}}
+X-CSRFToken: {{neighbor.token}}
+
+?? status == 204
+
+### No project survived the invalid creates or the deletion
+# @no-cookie-jar
+GET {{api}}/v1/projects
+Cookie: {{neighbor.cookie}}
+
+?? status == 200
+?? js response.parsedBody.items.length == 0
+
+### Arrange competing changes on separate open projects
+# @no-cookie-jar
+GET {{api}}/public/v1/health
+
+?? status == 200
+{{
+  exports.races = ['same decision', 'other decision', 'quote edit', 'withdraw', 'new offer']
+    .map(operation => ({operation, note:operation}));
+  exports.faults = typeof withClosureFault !== 'undefined' && withClosureFault === 'yes'
+    ? [{operation:'closure fault', note:'Smoke: closure fault'}] : [];
+  exports.contests = races.concat(faults);
+}}
+
+### Arrange a project per contest
+# @no-cookie-jar
+# @loop for contest of contests
+POST {{api}}/homeowner/v1/projects
+Cookie: {{owner.cookie}}
+X-CSRFToken: {{owner.token}}
+Content-Type: application/json
+
+{{JSON.stringify({...projectFields, note:contest.note})}}
+
+?? status == 201
+{{
+  contest.project = response.parsedBody.id;
+}}
+
+### First installer submits the candidate quote
+# @no-cookie-jar
+# @loop for contest of contests
+POST {{api}}/installer/v1/projects/{{contest.project}}/quotes
+Cookie: {{seller.cookie}}
+X-CSRFToken: {{seller.token}}
+Content-Type: application/json
+
+{{JSON.stringify({...terms, expected_project_revision:1})}}
+
+?? status == 201
+{{
+  contest.candidate = response.parsedBody.id;
+}}
+
+### Second installer submits an alternative quote
+# @no-cookie-jar
+# @loop for contest of contests
+POST {{api}}/installer/v1/projects/{{contest.project}}/quotes
+Cookie: {{rival.cookie}}
+X-CSRFToken: {{rival.token}}
+Content-Type: application/json
+
+{{JSON.stringify({...terms, expected_project_revision:1})}}
+
+?? status == 201
+{{
+  contest.alternative = response.parsedBody.id;
+}}
+
+### Act: launch two HTTP writes from the same reviewed snapshot
+# @no-cookie-jar
+# @loop for contest of races
+GET {{api}}/homeowner/v1/projects/{{contest.project}}/quotes
+Cookie: {{owner.cookie}}
+
+?? status == 200
+{{
+  const rows = response.parsedBody.items;
+  const revision = id => rows.find(q => q.id === id).revision;
+  const acceptPath = id => `/homeowner/v1/projects/${contest.project}/quotes/${id}/accept`;
+  const write = async (actor, method, path, payload) => {
+    const result = await fetch(api + path, {method, redirect:'error',
+      headers:{Cookie:actor.cookie, 'X-CSRFToken':actor.token, 'Content-Type':'application/json'},
+      body:JSON.stringify(payload)});
+    await result.text();
+    return result.status;
+  };
+  const accept = id => write(owner, 'POST', acceptPath(id), {expected_quote_revision:revision(id)});
+  const quotePath = `/installer/v1/quotes/${contest.candidate}`;
+  const competing = {
+    'same decision': () => accept(contest.candidate),
+    'other decision': () => accept(contest.alternative),
+    'quote edit': () => write(seller, 'PUT', quotePath + '/edit', {...terms, message:'Changed'}),
+    'withdraw': () => write(seller, 'DELETE', quotePath + '/withdraw'),
+    'new offer': () => write(rival, 'POST', `/installer/v1/projects/${contest.project}/quotes`,
+      {...terms, expected_project_revision:1})
+  };
+  exports.outcomes = Promise.all([accept(contest.candidate), competing[contest.operation]()])
+    .then(([accepted, other]) => {
+      contest.accepted = accepted;
+      contest.other = other;
+    });
+}}
+
+### Assert both HTTP results and the final state for each contest
+# @no-cookie-jar
+# @loop for contest of races
+GET {{api}}/homeowner/v1/projects/{{contest.project}}/quotes
+Cookie: {{owner.cookie}}
+
+?? status == 200
+{{
+  const assert = require('assert/strict');
+  test(contest.operation, () => {
+    const rows = response.parsedBody.items;
+    const candidate = rows.find(q => q.id === contest.candidate);
+    const alternative = rows.find(q => q.id === contest.alternative);
+    if (contest.operation === 'new offer') {
+      assert.equal(contest.accepted, 204);
+      assert([201, 409].includes(contest.other));
+      assert.equal(rows.length, contest.other === 201 ? 3 : 2);
+      assert(rows.every(q => q.status === (q.id === candidate.id ? 'accepted' : 'declined')));
+      return;
+    }
+    assert.equal(rows.length, 2);
+    if (contest.accepted === 204) {
+      assert.equal(contest.other, 409);
+      assert.equal(candidate.status, 'accepted');
+      assert.equal(alternative.status, 'declined');
+      assert.equal(candidate.revision, 1);
+      return;
+    }
+    assert.equal(contest.accepted, 409);
+    if (contest.operation === 'quote edit') {
+      assert.equal(contest.other, 200);
+      assert.equal(candidate.revision, 2);
+      assert.equal(candidate.status, 'pending');
+      assert.equal(alternative.status, 'pending');
+    } else if (contest.operation === 'withdraw') {
+      assert.equal(contest.other, 204);
+      assert.equal(candidate.status, 'withdrawn');
+      assert.equal(alternative.status, 'pending');
+    } else {
+      assert.equal(contest.other, 204);
+      const same = contest.operation === 'same decision';
+      assert.equal(candidate.status, same ? 'accepted' : 'declined');
+      assert.equal(alternative.status, same ? 'declined' : 'accepted');
+    }
+  });
+}}
+
+### Optional database fault at project closure: return a sanitized 500
+# @no-cookie-jar
+# @disabled !faults.length
+POST {{api}}/homeowner/v1/projects/{{faults[0].project}}/quotes/{{faults[0].candidate}}/accept
+Cookie: {{owner.cookie}}
+X-CSRFToken: {{owner.token}}
+Content-Type: application/json
+
+{"expected_quote_revision":1}
+
+?? status == 500
+{{
+  test('internal error envelope', () => checkError(response.parsedBody, 'internal_error', 'An unexpected error occurred.'));
+}}
+
+### Both pending quotes survive the failed closure
+# @no-cookie-jar
+# @disabled !faults.length
+GET {{api}}/homeowner/v1/projects/{{faults[0].project}}/quotes
+Cookie: {{owner.cookie}}
+
+?? status == 200
+{{
+  const assert = require('assert/strict');
+  test('acceptance rolled back both changes', () => {
+    const rows = response.parsedBody.items;
+    assert.deepEqual(rows.map(q => q.id), [faults[0].candidate, faults[0].alternative]);
+    assert(rows.every(q => q.status === 'pending' && q.revision === 1));
+  });
+}}
+
+### The installer can still discover the project after rollback
+# @no-cookie-jar
+# @disabled !faults.length
+GET {{api}}/v1/projects?state=MA
+Cookie: {{seller.cookie}}
+
+?? status == 200
+{{
+  test('closure rolled back', () => require('assert')(response.parsedBody.items.some(p => p.id === faults[0].project)));
+}}
+
+### Every session can log out independently
+# @no-cookie-jar
+# @loop for actor of actors
+POST {{api}}/logout/v1
+Cookie: {{actor.cookie}}
+X-CSRFToken: {{actor.token}}
+
+?? status == 204
+
+### An ended session no longer identifies its former user
+# @no-cookie-jar
+# @loop for actor of actors
+GET {{api}}/me/v1
+Cookie: {{actor.cookie}}
+
+?? status == 401

@@ -1,0 +1,14 @@
+# All paths start at the repository root.
+project:
+  setup: README.md
+  requirements: docs/quote-marketplace-brief.md
+  architecture: docs/architecture.md
+  contributor_guide: docs/how-to-build-a-feature.md
+
+modules:
+  backend/users: backend/users/README.md
+  backend/infrastructure: backend/infrastructure/README.md
+  backend/marketplace/locations: backend/marketplace/locations/README.md
+  backend/marketplace/projects: backend/marketplace/projects/README.md
+  backend/marketplace/quotes: backend/marketplace/quotes/README.md
+  backend/marketplace/actions: backend/marketplace/actions/README.md
