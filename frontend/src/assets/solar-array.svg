@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 248" fill="none" stroke="black">
+  <defs>
+    <g id="rack">
+      <path d="M36 67v22l12 5V70m184-46v22l12 5V26" />
+      <g transform="matrix(1 -.22 .6 .7 0 0)">
+        <rect width="252" height="102" stroke-width="2" />
+        <path d="M63 0v102m63-102v102m63-102v102" stroke-width="2" />
+        <path d="M21 0v102M42 0v102M84 0v102M105 0v102M147 0v102M168 0v102M210 0v102M231 0v102M0 17h252M0 34h252M0 51h252M0 68h252M0 85h252" opacity=".55" />
+      </g>
+      <path d="M61.2 71.4v4l252-55.44v-4" />
+    </g>
+  </defs>
+  <circle cx="458" cy="50" r="28" />
+  <path d="m0 182 112-25 67 6 153-43 61 6 160-42 87 8" opacity=".55" />
+  <use href="#rack" transform="translate(530 104) scale(.6)" />
+  <use href="#rack" transform="translate(330 148) scale(.6)" />
+  <use href="#rack" transform="translate(414 162)" />
+  <use href="#rack" transform="translate(146 221)" />
+</svg>

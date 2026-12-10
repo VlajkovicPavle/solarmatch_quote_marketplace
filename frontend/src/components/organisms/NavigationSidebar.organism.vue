@@ -2,12 +2,35 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import { RouteName } from '../../pages/model/route-name.model'
+import { Role } from '../../auth/model/role.model'
+import { RouteName } from '../../router/model/route-name.model'
 import BaseButton from '../atoms/BaseButton.atom.vue'
 import BaseIcon from '../atoms/BaseIcon.atom.vue'
 
+const STORAGE_KEY = 'solarmatch.sidebar.expanded'
+
+defineProps<{ role: Role }>()
 const { t } = useI18n()
-const expanded = ref(!window.matchMedia('(max-width: 40rem)').matches)
+const expanded = ref(readExpanded())
+
+function readExpanded(): boolean {
+  try {
+    const saved = sessionStorage.getItem(STORAGE_KEY)
+    if (saved === 'true' || saved === 'false') return saved === 'true'
+  } catch {
+    // Use the screen width when the browser blocks session storage.
+  }
+  return !window.matchMedia('(max-width: 40rem)').matches
+}
+
+function toggleSidebar() {
+  expanded.value = !expanded.value
+  try {
+    sessionStorage.setItem(STORAGE_KEY, String(expanded.value))
+  } catch {
+    // Keep the choice for this page when the browser blocks session storage.
+  }
+}
 </script>
 
 <template>
@@ -21,7 +44,7 @@ const expanded = ref(!window.matchMedia('(max-width: 40rem)').matches)
         :aria-expanded="expanded"
         :aria-label="t(expanded ? 'navigation.collapse' : 'navigation.expand')"
         :title="t(expanded ? 'navigation.collapse' : 'navigation.expand')"
-        @click="expanded = !expanded"
+        @click="toggleSidebar"
       >
         <BaseIcon :name="expanded ? 'panelClose' : 'panelOpen'" />
       </BaseButton>
@@ -35,6 +58,16 @@ const expanded = ref(!window.matchMedia('(max-width: 40rem)').matches)
       >
         <BaseIcon name="home" />
         <span v-if="expanded">{{ t('navigation.home') }}</span>
+      </RouterLink>
+      <RouterLink
+        v-if="role === Role.Homeowner"
+        class="nav-link"
+        :to="{ name: RouteName.Projects }"
+        :aria-label="t('projects.title')"
+        :title="expanded ? undefined : t('projects.title')"
+      >
+        <BaseIcon name="solar" />
+        <span v-if="expanded">{{ t('projects.title') }}</span>
       </RouterLink>
     </nav>
   </aside>

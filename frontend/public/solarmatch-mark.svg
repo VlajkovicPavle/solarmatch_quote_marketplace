@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .tile { fill: #161616; }
+    .array { fill: #f4f4f4; }
+    @media (prefers-color-scheme: dark) {
+      .tile { fill: #f4f4f4; }
+      .array { fill: #161616; }
+    }
+  </style>
+  <rect class="tile" width="32" height="32" />
+  <g class="array">
+    <circle cx="23" cy="7" r="3" />
+    <path d="M10 13h8l-2 5H8z M20 13h8l-2 5h-8z M7 20h8l-2 5H5z M17 20h8l-2 5h-8z" />
+  </g>
+</svg>

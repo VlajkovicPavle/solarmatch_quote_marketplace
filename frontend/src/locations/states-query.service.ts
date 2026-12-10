@@ -6,10 +6,10 @@ import { stateListResponseSchema } from './dto/state-list-response.dto'
 
 export function statesQuery(params: StateListRequestDto) {
   return queryOptions({
-    queryKey: [API_ROUTES.states, params],
+    queryKey: [API_ROUTES.states.path, params],
     queryFn: ({ signal }) =>
       client
-        .get(API_ROUTES.states, { searchParams: params, signal })
+        .get(API_ROUTES.states.path, { searchParams: params, signal })
         .json(stateListResponseSchema),
   })
 }

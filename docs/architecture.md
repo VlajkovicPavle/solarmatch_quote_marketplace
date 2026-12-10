@@ -17,7 +17,9 @@ SolarMatch is a modular monolith. One Django process serves the API. Two Django 
 
 Product code follows the Django app, then the feature. Routes, migrations, and model discovery belong to the app. See the [source layout](how-to-build-a-feature.md#source-layout).
 
-The client's public `/` route uses Vue Router. The Vite development server forwards the configured browser API prefix (normally `/api`) to Django's `/api` routes. Django owns session identity, access rules, and product calculations.
+Both account roles can enter `/`. The Vue router checks the shared account cache before it opens a protected page. On a cache miss, it waits for Django's account response. An anonymous result sends the visitor to `/sign-in`. A request failure shows a retry control without protected content. `/sign-in` is public and needs no account request.
+
+The client retains the account result in memory until a reload or session change. A protected API `401` ends cached access. Django owns session identity, access rules, and product calculations. The Vite development server forwards the configured browser API prefix (normally `/api`) to Django's `/api` routes.
 
 ## Request and data flow
 

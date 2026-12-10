@@ -22,7 +22,7 @@ export function createCsrfInterceptor(
     const current = readCsrfToken()
     if (current) return current
 
-    csrfRequest ??= transport.get(API_ROUTES.csrf).finally(() => {
+    csrfRequest ??= transport.get(API_ROUTES.csrf.path).finally(() => {
       csrfRequest = undefined
     })
     await csrfRequest

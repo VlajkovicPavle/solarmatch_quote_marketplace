@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { THEMES, type Theme } from '../../theme/model/theme.model'
+import { THEMES } from '../../theme/model/theme.model'
+import { selectTheme, theme } from '../../theme/theme.service'
 import BaseIcon from '../atoms/BaseIcon.atom.vue'
 import BaseSelect from '../atoms/BaseSelect.atom.vue'
 
-const theme = defineModel<Theme>({ required: true })
 const { t } = useI18n()
 const themeOptions = computed(() =>
   THEMES.map((value) => ({ value, label: t(`theme.${value}`) })),
@@ -17,10 +17,11 @@ const themeOptions = computed(() =>
     <BaseIcon name="theme" />
     <span>{{ t('theme.label') }}</span>
     <BaseSelect
-      v-model="theme"
+      :model-value="theme"
       class="theme-select"
       name="theme"
       :options="themeOptions"
+      @update:model-value="selectTheme"
     />
   </label>
 </template>

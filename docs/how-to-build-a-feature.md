@@ -38,7 +38,8 @@ Keep `.env` out of Git.
 - In TypeScript, never use explicit or implicit `any` or `unknown`. Type assertions include `value as T` and `<T>value`.
 - For repeated frontend input, apply the [debounce rule](../frontend/README.md#when-to-debounce-input).
 - For Vue components, follow the [prop name conventions](../frontend/README.md#component-props).
-- Show one localized success toast after a user action changes data or a preference. Follow the [toast notification rules](../frontend/README.md#toast-notifications).
+- Before you pass state through a component, check the [shared state and props rule](../frontend/README.md#shared-state-and-props).
+- Show one localized success toast only after an asynchronous change that the user requested succeeds. Follow the [toast notification rules](../frontend/README.md#toast-notifications).
 
 ## Backend
 

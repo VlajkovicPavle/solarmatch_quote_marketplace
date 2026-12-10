@@ -1,0 +1,50 @@
+.dialog-panel {
+  --inset-dialog-panel-local: clamp(var(--sm-s4), 4vw, var(--sm-s6));
+  position: fixed;
+  z-index: 11;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  gap: var(--sm-s4);
+  width: min(40rem, calc(100% - 2 * var(--sm-s4)));
+  max-height: calc(100dvh - 2 * var(--sm-s4));
+  overflow: auto;
+  padding: var(--inset-dialog-panel-local) var(--inset-dialog-panel-local) 0;
+  border: var(--sm-border-width) solid var(--sm-line);
+  background: var(--sm-bg);
+  color: var(--sm-text);
+  overflow-wrap: anywhere;
+}
+.dialog-panel[role='alertdialog'] {
+  width: min(34rem, calc(100% - 2 * var(--sm-s4)));
+}
+.dialog-overlay {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  background: rgb(0 0 0 / 55%);
+}
+.dialog-title,
+.dialog-description {
+  margin: 0;
+}
+.dialog-description {
+  color: var(--sm-muted);
+}
+.dialog-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sm-s2);
+  margin-inline: calc(-1 * var(--inset-dialog-panel-local));
+  margin-block-start: var(--sm-s2);
+  padding: var(--sm-s4) var(--inset-dialog-panel-local);
+  border-block-start: var(--sm-border-width) solid var(--sm-line);
+  background: var(--sm-surface);
+}
+.dialog-actions .dialog-cancel {
+  border: var(--sm-border-width) solid var(--sm-field-line);
+  background: transparent;
+  color: var(--sm-text);
+}
