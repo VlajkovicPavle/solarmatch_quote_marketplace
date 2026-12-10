@@ -46,8 +46,8 @@ A term change advances the revision once. Identical terms or a status change pre
 
 ## Homeowner comparison
 
-`GET /api/homeowner/v1/projects/{project_id}/quotes` returns all quote statuses for one owned project. A missing or foreign project returns `404`.
-An owned project without quotes returns an empty page. Each item adds `revision` to the installer response fields.
+`GET /api/homeowner/v1/projects/{project_id}/quotes` excludes withdrawn quotes before pagination for one owned project. A missing or foreign project returns `404`.
+An owned project with no quotes or only withdrawn quotes returns an empty page. Each item adds `revision` to the installer response fields.
 
 Use `sort=total_price` for lowest price first (default), `sort=price_per_watt` for lowest displayed price first, or `sort=warranty_years` for longest warranty first.
 The database sorts before pagination and uses ascending quote ID for ties. The response prohibits cache storage.

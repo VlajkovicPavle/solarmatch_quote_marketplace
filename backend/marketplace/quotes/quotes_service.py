@@ -57,7 +57,9 @@ def find_project_quotes(
 ) -> QuoteListResponseDTO[QuoteComparisonItemDTO]:
     if not Project.objects.filter(pk=project_id, owner_id=owner_id).exists():
         raise Http404()
-    quotes = Quote.objects.filter(project_id=project_id, project__owner_id=owner_id)
+    quotes = Quote.objects.filter(
+        project_id=project_id, project__owner_id=owner_id
+    ).exclude(status=QuoteStatus.WITHDRAWN)
     match query.criteria:
         case QuoteSort.PRICE_PER_WATT:
             quotes = quotes.order_by(_price_per_watt_cents(), "id")
