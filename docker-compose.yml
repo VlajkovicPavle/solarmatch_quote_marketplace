@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-solarmatch}
+      POSTGRES_USER: ${POSTGRES_USER:-solarmatch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-solarmatch-local-demo}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  demo-init:
+    build: &backend-build
+      context: .
+      dockerfile: backend/Dockerfile
+    environment: &backend-environment
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-solarmatch}
+      POSTGRES_USER: ${POSTGRES_USER:-solarmatch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-solarmatch-local-demo}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-solarmatch-local-demo-key-not-for-production}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["sh", "-ec", "python manage.py migrate --noinput && python manage.py seed_demo"]
+
+  backend:
+    build: *backend-build
+    environment: *backend-environment
+    depends_on:
+      demo-init:
+        condition: service_completed_successfully
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000", "--noreload"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/public/v1/health', timeout=2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  frontend:
+    build: ./frontend
+    environment:
+      VITE_API_PREFIX: /api
+      BACKEND_URL: http://backend:8000
+      BACKEND_API_PATH: /api
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
+
+volumes:
+  postgres_data:

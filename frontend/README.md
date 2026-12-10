@@ -4,7 +4,9 @@ The Vue 3 client requires a session for `/` and `/projects`. Homeowners see thei
 
 ## Run and check
 
-Use Node.js 22.13+ LTS and npm. Run these commands from `frontend/`:
+For the full demo, use the [root Compose instructions](../README.md#run-locally). Compose supplies the frontend configuration. Vite forwards `/api` to `http://backend:8000`.
+
+For a host development server, use Node.js 22.13+ LTS and npm. Run these commands from `frontend/`:
 
 ```sh
 cp -n .env.example .env
@@ -12,7 +14,7 @@ npm ci
 npm run dev
 ```
 
-Open <http://127.0.0.1:5173/>. For API requests, start Django with the [root instructions](../README.md#run-locally).
+Open <http://127.0.0.1:5173/>. For API requests, start Django with the [host instructions](../README.md#run-the-development-servers-outside-docker).
 Set `VITE_API_PREFIX` in `frontend/.env` to the public API path, such as `/api` or `/gateway/api`. Use a leading slash and omit the trailing slash. Vite supplies this build-time value through [`appConfig`](src/config/app-config.ts). Restart Vite or rebuild after a change.
 In `frontend/.env`, set `BACKEND_URL` to the Django origin and `BACKEND_API_PATH` to its API base path. For local Django, use `http://127.0.0.1:8000` and `/api`, respectively.
 Vite replaces `VITE_API_PREFIX` with `BACKEND_API_PATH` and forwards the request to `BACKEND_URL`. It preserves the browser host for Django's CSRF check. In production, configure the reverse proxy to use the same paths.

@@ -1,76 +1,70 @@
 # SolarMatch
 
-## Quick start with Docker Compose
-
-```sh
-docker compose up
-```
-
-On `main`, Compose starts only PostgreSQL. Follow [Run locally](#run-locally) for the database configuration, migrations, API, and client.
-
-### Demo credentials
-
-| Role | Email | Password |
-| --- | --- | --- |
-| Homeowner | `homeowner@example.com` | `SolarMatchDemo1!` |
-| Installer | `installer@example.com` | `SolarMatchDemo1!` |
-
-Startup does not create these accounts. After the migrations, run this command once per fresh local database from the repository root:
-
-```sh
-uv run --locked --env-file .env python backend/manage.py shell <<'PY'
-from django.db import transaction
-from users.dto.create_account_dto import create_account_adapter
-from users.users_service import create_account
-
-with transaction.atomic():
-    for role in ("homeowner", "installer"):
-        create_account(create_account_adapter.validate_python({
-            "type": role, "name": "Demo", "surname": role.capitalize(),
-            "email": f"{role}@example.com", "password": "SolarMatchDemo1!",
-        }))
-PY
-```
-
-## Run locally
-
-On `main`, Compose starts only PostgreSQL. Use these steps to run the API and client on your host:
-
-1. Install uv and Docker with Compose.
-2. From the repository root, copy `.env.example` to `.env` on the first run.
-3. Set `POSTGRES_PASSWORD` in `.env` to a local password.
-4. Generate a secret with `uv run --locked python -c 'import secrets; print(secrets.token_urlsafe(64))'`.
-5. Set `DJANGO_SECRET_KEY` in `.env` to that value.
-6. Start PostgreSQL:
-
-   ```sh
-   docker compose up -d postgres
-   ```
-
-7. After PostgreSQL accepts connections, start the API from the same directory:
-
-   ```sh
-   uv run --locked --env-file .env python backend/manage.py migrate
-   uv run --locked --env-file .env python backend/manage.py runserver 127.0.0.1:8000
-   ```
-
-8. Open <http://127.0.0.1:8000/api/public/v1/health>. The API returns `{"status": "ok"}`.
-
-9. With Node.js 22.13+ LTS and npm, start the Vue client in a second terminal:
-
-   ```sh
-   cd frontend
-   cp -n .env.example .env
-   npm ci
-   npm run dev
-   ```
-
-10. Open <http://127.0.0.1:5173/>. See the [frontend guide](frontend/README.md) for checks and the API proxy.
-
-## About SolarMatch
-
 Homeowners publish solar projects, compare quotes, and accept one offer. Installers find open projects and submit offers through the Django API.
 
 `Python 3.12+` · `Django 6.1` · `PostgreSQL 17` · `Pydantic` · `pytest` · `Docker Compose`
 
+## Run locally
+
+Docker with Compose is the only prerequisite. From the repository root:
+
+1. Start the app:
+
+   ```sh
+   docker compose up
+   ```
+
+2. When Vite is ready, open <http://127.0.0.1:5173/>. The health endpoint is available at <http://127.0.0.1:5173/api/public/v1/health>.
+
+The `demo-init` service applies the migrations and loads the demo before the API starts.
+
+Neither service needs a local `.env` file. The root [`.env.example`](.env.example) lists the public local defaults.
+Copy it to `.env` to override the credentials, `FRONTEND_PORT`, or `POSTGRES_HOST_PORT`. Published ports bind to `127.0.0.1`.
+PostgreSQL applies its initial credentials when it creates a database. Use the same database credentials on subsequent starts.
+
+### Demo logins
+
+The password for all five accounts is **`123`**.
+
+| Role | Name | Email |
+| --- | --- | --- |
+| Homeowner | Maya Chen | `owner1@example.com` |
+| Homeowner | Daniel Brooks | `owner2@example.com` |
+| Installer | Elena Ruiz, SunPeak Solar | `installer1@example.com` |
+| Installer | Noah Patel, BrightRoof Energy | `installer2@example.com` |
+| Installer | Zoe Carter, ClearSky Solar | `installer3@example.com` |
+
+Maya owns four projects in Massachusetts. Daniel owns four in California. Use either account for an independent trial.
+
+| Project per homeowner | Initial state |
+| --- | --- |
+| Compare | Three installers each offer a pending quote. The lowest total and the lowest price per watt belong to different offers. |
+| Edit or withdraw | Elena offers two alternatives. Noah offers one. Zoe can submit her first offer. |
+| First quote | The project is open and has no quotes. |
+| Completed | One accepted quote and one declined quote. Elena wins Maya's project; Noah wins Daniel's. Only the winner has installer access to the street address. |
+
+The seed creates five accounts, eight projects, and sixteen quotes in one transaction.
+If all five email addresses exist, it preserves the data. If only some exist, it reports a conflict.
+
+### Stop or reset the demo
+
+`docker compose down` stops the app and retains all data in the project’s `postgres_data` volume. Docker manages this volume.
+The volume starts empty on the first run; Compose does not copy databases from older anonymous volumes.
+
+**WARNING:** `docker compose down -v` deletes the project volume and all records in it. For a fresh demo, repeat the startup after this command.
+
+### Run the development servers outside Docker
+
+1. Copy `.env.example` to `.env` if no root `.env` exists.
+2. Run `docker compose up -d --wait postgres`.
+3. Run `uv run --locked --env-file .env python backend/manage.py migrate`.
+4. Run `uv run --locked --env-file .env python backend/manage.py runserver 127.0.0.1:8000`.
+5. Start the client with the [frontend guide](frontend/README.md#run-and-check).
+
+If you change `POSTGRES_HOST_PORT`, set `POSTGRES_PORT` to the same value for Django outside Docker.
+
 [Documentation index: architecture, module contracts, tests, and contributor guide](docs_index.yaml)
+
+## TODO
+
+- [ ] Add the marketplace screens and their Vitest tests to the Vue scaffold.

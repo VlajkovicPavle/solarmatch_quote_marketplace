@@ -42,7 +42,7 @@ The client retains the account result in memory until a reload or session change
 | R4 | Submission and acceptance both lock the project first. Acceptance also locks the selected quote and checks its revision. One commit accepts one quote, declines other pending quotes, and closes the project. |
 | R5 | The backend uses exact decimal terms. It divides price by system size in watts and rounds half up to the cent. |
 | R6 | PostgreSQL 17 enforces constraints, including at most one accepted quote per project. Integration tests use a disposable PostgreSQL database. |
-| R7 | The [brief](quote-marketplace-brief.md) requires a Vue 3 client and one Compose command for all three services. The current [Compose file](../compose.yaml) starts only PostgreSQL. |
+| R7 | [Docker Compose](../docker-compose.yml) starts PostgreSQL, Django, and Vite. Django migrates before it serves requests. PostgreSQL uses a Docker-managed named volume. A separate [demo command](../backend/marketplace/management/commands/seed_demo.py) calls the product services in one transaction. |
 
 Project revisions protect the project an installer reviewed. Quote revisions protect the offer a homeowner reviewed. A status change alone does not change either revision.
 See the [acceptance tests](../backend/marketplace/tests/actions/) for concurrent submission, competing acceptances, rollback, and address access over HTTP.
