@@ -28,8 +28,8 @@ def test_owner_closes_project_and_declines_other_pending_quotes(
     alternative = submit_quote(winner)
     losing = submit_quote(competitor)
     withdrawn = submit_quote(competitor)
-    withdraw_url = f"{api}/installer/v1/quotes/{withdrawn}/withdraw"
-    competitor.delete(withdraw_url).raise_for_status()
+    withdrawn_quote_url = f"{api}/installer/v1/quotes/{withdrawn}"
+    competitor.delete(f"{withdrawn_quote_url}/withdraw").raise_for_status()
 
     # Act
     accepted = accept_reviewed_quote(owner, comparison_url, selected)
@@ -42,8 +42,8 @@ def test_owner_closes_project_and_declines_other_pending_quotes(
         selected: "accepted",
         alternative: "declined",
         losing: "declined",
-        withdrawn: "withdrawn",
     }
+    assert competitor.get(withdrawn_quote_url).json()["status"] == "withdrawn"
 
 
 def test_winner_gains_address_access_only_after_acceptance(
