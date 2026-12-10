@@ -1,14 +1,8 @@
-import {
-  createRouter,
-  createWebHistory,
-  type RouteRecordSingleView,
-} from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
+import { authRoutes } from '../auth/auth-routes'
+import { homeRoutes } from '../home/home-routes'
+import { projectsRoutes } from '../projects/projects-routes'
 import { RouteName } from './model/route-name.model'
-
-type PageRoute = RouteRecordSingleView & {
-  name: RouteName
-  component: NonNullable<RouteRecordSingleView['component']>
-}
 
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -16,25 +10,9 @@ export const router = createRouter({
     {
       path: '/',
       component: () => import('../components/templates/AppShell.layout.vue'),
-      children: [
-        {
-          path: '',
-          name: RouteName.Home,
-          component: () => import('../components/pages/Home.page.vue'),
-        } satisfies PageRoute,
-        {
-          path: 'projects',
-          name: RouteName.Projects,
-          component: () =>
-            import('../components/pages/projects/Projects.page.vue'),
-        } satisfies PageRoute,
-      ],
+      children: [...homeRoutes, ...projectsRoutes],
     },
-    {
-      path: '/sign-in',
-      name: RouteName.SignIn,
-      component: () => import('../components/pages/auth/SignIn.page.vue'),
-    } satisfies PageRoute,
+    ...authRoutes,
     {
       path: '/:pathMatch(.*)*',
       redirect: { name: RouteName.Home, params: {}, query: {}, hash: '' },

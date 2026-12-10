@@ -3,11 +3,16 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { Role } from '../../auth/model/role.model'
-import { RouteName } from '../../router/model/route-name.model'
 import BaseButton from '../atoms/BaseButton.atom.vue'
 import BaseIcon from '../atoms/BaseIcon.atom.vue'
+import { homeownerNavigation } from './navigation/homeowner-navigation'
+import { installerNavigation } from './navigation/installer-navigation'
 
 const STORAGE_KEY = 'solarmatch.sidebar.expanded'
+const navigationByRole = {
+  [Role.Homeowner]: homeownerNavigation,
+  [Role.Installer]: installerNavigation,
+}
 
 defineProps<{ role: Role }>()
 const { t } = useI18n()
@@ -51,23 +56,15 @@ function toggleSidebar() {
     </div>
     <nav id="primary-navigation" :aria-label="t('navigation.title')">
       <RouterLink
+        v-for="item in navigationByRole[role]"
+        :key="item.route"
         class="nav-link"
-        :to="{ name: RouteName.Home }"
-        :aria-label="t('navigation.home')"
-        :title="expanded ? undefined : t('navigation.home')"
+        :to="{ name: item.route }"
+        :aria-label="t(item.labelKey)"
+        :title="expanded ? undefined : t(item.labelKey)"
       >
-        <BaseIcon name="home" />
-        <span v-if="expanded">{{ t('navigation.home') }}</span>
-      </RouterLink>
-      <RouterLink
-        v-if="role === Role.Homeowner"
-        class="nav-link"
-        :to="{ name: RouteName.Projects }"
-        :aria-label="t('projects.title')"
-        :title="expanded ? undefined : t('projects.title')"
-      >
-        <BaseIcon name="solar" />
-        <span v-if="expanded">{{ t('projects.title') }}</span>
+        <BaseIcon :name="item.icon" />
+        <span v-if="expanded">{{ t(item.labelKey) }}</span>
       </RouterLink>
     </nav>
   </aside>

@@ -19,6 +19,8 @@ Product code follows the Django app, then the feature. Routes, migrations, and m
 
 Each frontend feature owns its API paths in `frontend/src/<feature>/<feature>-api-routes.ts`. The [shared API catalog](../frontend/src/api/api-routes.ts) combines the feature catalogs for all callers.
 
+Each frontend feature with pages declares its page routes in `frontend/src/<feature>/<feature>-routes.ts`. The [main router](../frontend/src/router/router.ts) combines shell and standalone routes and owns the catch-all redirect.
+
 Both account roles can enter `/`. The Vue router checks the shared account cache before it opens a protected page. On a cache miss, it waits for Django's account response. An anonymous result sends the visitor to `/sign-in`. A request failure shows a retry control without protected content. `/sign-in` is public and needs no account request.
 
 The client retains the account result in memory until a reload or session change. A protected API `401` ends cached access. Django owns session identity, access rules, and product calculations. The Vite development server forwards the configured browser API prefix (normally `/api`) to Django's `/api` routes.

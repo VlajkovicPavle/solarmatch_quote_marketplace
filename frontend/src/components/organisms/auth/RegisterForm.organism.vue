@@ -1,13 +1,11 @@
 <script setup lang="ts">
-import { isHTTPError } from 'ky'
-import { computed, reactive, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { HTTP_STATUS } from '../../../api/http-status'
-import type { RegisterRequestDto } from '../../../auth/dto/register-request.dto'
 import { Role } from '../../../auth/model/role.model'
-import { register } from '../../../auth/user.service'
+import { useRegisterForm } from '../../../auth/form/use-register-form'
 import { ToastType } from '../../../notifications/model/toast-type.model'
 import { showToast } from '../../../notifications/toast.service'
+import { nonblankPattern } from '../../../utils/field-validators'
 import BaseButton from '../../atoms/BaseButton.atom.vue'
 import BaseSelect from '../../atoms/BaseSelect.atom.vue'
 import BaseTextInput from '../../atoms/BaseTextInput.atom.vue'
@@ -15,66 +13,14 @@ import FormFeedback from '../../atoms/FormFeedback.atom.vue'
 
 const emit = defineEmits<{ registered: [] }>()
 const { t } = useI18n()
-const form = reactive({
-  role: Role.Homeowner,
-  name: '',
-  surname: '',
-  email: '',
-  password: '',
-  company: '',
-  pending: false,
+const { form, emailError, submitError, submit } = useRegisterForm(() => {
+  showToast(ToastType.Success, t('auth.registered'))
+  emit('registered')
 })
 const roleOptions = computed(() => [
   { value: Role.Homeowner, label: t('auth.homeowner') },
   { value: Role.Installer, label: t('auth.installer') },
 ])
-
-enum Feedback {
-  DuplicateEmail = 'auth.duplicateEmail',
-  Invalid = 'auth.invalidRegistration',
-  Failed = 'auth.registrationFailed',
-}
-
-const feedback = ref<Feedback>()
-const duplicateEmail = computed(
-  () => feedback.value === Feedback.DuplicateEmail,
-)
-const submitMessage = computed(() => {
-  if (!feedback.value || duplicateEmail.value) return
-  return t(feedback.value)
-})
-
-function account(): RegisterRequestDto {
-  const { name, surname, email, password } = form
-  const fields = { name, surname, email, password }
-  if (form.role === Role.Homeowner) return { ...fields, type: Role.Homeowner }
-  const companyName = form.company.trim()
-  if (!companyName) return { ...fields, type: Role.Installer }
-  return { ...fields, type: Role.Installer, company_name: companyName }
-}
-
-async function submit() {
-  if (form.pending) return
-  form.pending = true
-  feedback.value = undefined
-  try {
-    await register(account())
-    form.password = ''
-    showToast(ToastType.Success, t('auth.registered'))
-    emit('registered')
-  } catch (error) {
-    const status = isHTTPError(error) ? error.response.status : undefined
-    if (status === HTTP_STATUS.conflict) {
-      feedback.value = Feedback.DuplicateEmail
-    } else if (status === HTTP_STATUS.badRequest) {
-      feedback.value = Feedback.Invalid
-    } else {
-      feedback.value = Feedback.Failed
-    }
-  } finally {
-    form.pending = false
-  }
-}
 </script>
 
 <template>
@@ -92,7 +38,7 @@ async function submit() {
         id="register-name"
         v-model="form.name"
         autocomplete="given-name"
-        pattern=".*\S.*"
+        :pattern="nonblankPattern"
         required
       />
       <label for="register-surname">{{ t('auth.surname') }}</label>
@@ -100,7 +46,7 @@ async function submit() {
         id="register-surname"
         v-model="form.surname"
         autocomplete="family-name"
-        pattern=".*\S.*"
+        :pattern="nonblankPattern"
         required
       />
       <label for="register-email">{{ t('auth.email') }}</label>
@@ -110,14 +56,14 @@ async function submit() {
         type="email"
         autocomplete="email"
         maxlength="254"
-        :aria-invalid="duplicateEmail"
-        :aria-describedby="duplicateEmail ? 'register-email-error' : undefined"
+        :aria-invalid="Boolean(emailError)"
+        :aria-describedby="emailError ? 'register-email-error' : undefined"
         required
       />
       <FormFeedback
         id="register-email-error"
         role="alert"
-        :message="duplicateEmail ? t(Feedback.DuplicateEmail) : undefined"
+        :message="emailError ? t(emailError) : undefined"
       />
       <label for="register-password">{{ t('auth.password') }}</label>
       <BaseTextInput
@@ -125,7 +71,7 @@ async function submit() {
         v-model="form.password"
         type="password"
         autocomplete="new-password"
-        pattern=".*\S.*"
+        :pattern="nonblankPattern"
         required
       />
       <div
@@ -141,7 +87,10 @@ async function submit() {
         />
       </div>
     </fieldset>
-    <FormFeedback role="status" :message="submitMessage" />
+    <FormFeedback
+      role="status"
+      :message="submitError ? t(submitError) : undefined"
+    />
     <BaseButton type="submit" :loading="form.pending">{{
       t('auth.register')
     }}</BaseButton>
