@@ -11,13 +11,8 @@ coverage/
 !.env.example
 .DS_Store
 
-# Local ai-workflow symlinks
+# Local ai-workflow files
 /AGENTS.md
 /opencode.jsonc
-/.ai/agent-templates
-/.ai/project/instructions.md
-/.ai/shared
-/.opencode/agent
-/.opencode/command
-/.opencode/plugins/ai-workflow
-/.opencode/skills/ai-workflow
+/.ai/
+/.opencode/
