@@ -42,6 +42,7 @@ const { mutate: endSession, isPending: logoutPending } = useMutation({
   <div v-if="isSuccess && user" class="shell">
     <AppHeader
       :full-name="`${user.name} ${user.surname}`"
+      :role="user.type"
       :logout-pending="logoutPending"
       @logout="endSession()"
     />

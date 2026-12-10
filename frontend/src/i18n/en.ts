@@ -1,4 +1,9 @@
+import { createQuoteMessages } from './create-quote-messages'
+import { quoteMessages } from './quote-messages'
+
 export const en = {
+  quotes: quoteMessages,
+  createQuote: createQuoteMessages,
   brand: 'SolarMatch',
   collection: {
     actions: 'Actions',

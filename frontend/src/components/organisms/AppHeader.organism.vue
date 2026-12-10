@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { Role } from '../../auth/model/role.model'
+import BaseIcon from '../atoms/BaseIcon.atom.vue'
 import AccountLogout from '../molecules/AccountLogout.molecule.vue'
 import ThemeSelect from '../molecules/ThemeSelect.molecule.vue'
 
 defineProps<{
   fullName: string | null
+  role: Role
   logoutPending: boolean
 }>()
 const emit = defineEmits<{
@@ -22,6 +25,14 @@ const { t } = useI18n()
           {{ t('brand') }}
         </span>
         <span v-if="fullName !== null" class="user-name">{{ fullName }}</span>
+        <span v-if="fullName !== null" class="user-role">
+          <span aria-hidden="true">·</span>
+          <span>{{ t(`auth.${role}`) }}</span>
+          <BaseIcon
+            class="role-icon"
+            :name="role === Role.Homeowner ? 'home' : 'hardHat'"
+          />
+        </span>
       </div>
       <div class="actions">
         <ThemeSelect />
@@ -78,5 +89,15 @@ header {
   border-inline-start: var(--sm-border-width) solid var(--sm-shell-line);
   padding-inline-start: var(--sm-s2);
   font-weight: 600;
+}
+.user-role {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sm-s1);
+  color: var(--sm-muted);
+  font-size: var(--sm-font-label);
+}
+.user-role .role-icon {
+  --size-base-icon-local: var(--sm-s4);
 }
 </style>

@@ -40,6 +40,7 @@ defineProps<{ title: string; subtitle?: string; illustrated?: boolean }>()
   margin-block-end: var(--sm-s3);
 }
 h1 {
+  align-self: flex-start;
   margin: 0;
   font-size: var(--sm-font-title);
   line-height: var(--sm-leading-title);

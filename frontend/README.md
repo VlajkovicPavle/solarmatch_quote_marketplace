@@ -1,6 +1,6 @@
 # SolarMatch frontend
 
-The Vue 3 client requires a session for `/` and `/projects`. Homeowners see their own projects. Installers browse open projects. Signed-out visitors go to `/sign-in`, which provides the login and registration forms. In the shell header, a vertical divider separates the brand from the signed-in visitor’s full name in semibold text. The **Log out** button sits beside the theme selector on the right. The header wraps on narrow screens.
+The Vue 3 client requires a session for `/` and `/projects`. Homeowners see their own projects. Installers browse open projects. Signed-out visitors go to `/sign-in`, which provides the login and registration forms. In the shell header, a vertical divider separates the brand from the signed-in visitor’s full name in semibold text. A centered dot separates the name from the role label. A house icon follows **Homeowner**, and a hard hat icon follows **Installer**. The **Log out** button sits beside the theme selector on the right. The header wraps on narrow screens.
 
 ## Run and check
 
@@ -30,17 +30,17 @@ Vite replaces `VITE_API_PREFIX` with `BACKEND_API_PATH` and forwards the request
 ## Layout
 
 - [`main.ts`](src/main.ts) installs the English catalog, router, and global styles. The [router](src/router/router.ts) combines feature page routes and redirects unknown URLs to Home.
-- [`App.vue`](src/App.vue) hosts the root `RouterView` and the global toaster. The unnamed `/` route loads [`AppShell.layout.vue`](src/components/templates/AppShell.layout.vue). Its `main` contains a nested `RouterView` for Home, Projects, and Project Details. The top-level [`SignIn` page](src/components/pages/auth/SignIn.page.vue) provides its own `main` without the shell header or sidebar.
+- [`App.vue`](src/App.vue) hosts the root `RouterView` and the global toaster. The unnamed `/` route loads [`AppShell.layout.vue`](src/components/templates/AppShell.layout.vue). Its `main` contains the Home, Projects, and Quotes views. The top-level [`SignIn` page](src/components/pages/auth/SignIn.page.vue) provides its own `main` without the shell header or sidebar.
 - Use [`PageContentLayout`](src/components/templates/PageContent.layout.vue) for every routed page, with or without the app shell. Pass localized text through the required `title` and optional `subtitle` string props. The `intro` slot overrides the subtitle when a page needs custom markup. Put the page content in the default slot. The standard top gap is `1rem`. The title aligns with the top of the illustration.
 - The [theme model](src/theme/model/theme.model.ts) defines the choices and default. The [theme service](src/theme/theme.service.ts) owns the theme state, saved choice, and root `data-theme` attribute. `main.ts` initializes it before mount, even if the layout has no theme selector.
-- The app shell passes the full name (or `null`) and logout request state to [`AppHeader`](src/components/organisms/AppHeader.organism.vue). The header displays the brand and [`ThemeSelect`](src/components/molecules/ThemeSelect.molecule.vue). `ThemeSelect` reads `theme` and calls `selectTheme` directly on the theme service. The header shows the name and logout control only when the name is not `null`. The shell handles logout.
+- The app shell passes the full name (or `null`), account role, and logout request state to [`AppHeader`](src/components/organisms/AppHeader.organism.vue). The header displays the brand and [`ThemeSelect`](src/components/molecules/ThemeSelect.molecule.vue). `ThemeSelect` reads `theme` and calls `selectTheme` directly on the theme service. The header shows the name, role, and logout control only when the name is not `null`. The shell handles logout.
 - Use the [atomic design rule](#atomic-design-rule) for component placement. Atoms provide controls; molecules combine controls; organisms present a section. Templates define layouts, and pages provide content for routes. Presentational components receive props and emit actions. For stateful forms, follow the [form state rule](#form-state).
 - Layouts belong in [`src/components/templates/`](src/components/templates/). Routed pages belong in [`src/components/pages/`](src/components/pages/). Auth pages use `components/pages/auth/`, and auth forms use [`components/organisms/auth/`](src/components/organisms/auth/). Each feature owns its page routes and API contracts. Shared route names belong in [`src/router/`](src/router/).
 - [`i18n/en.ts`](src/i18n/en.ts) owns English UI text, including accessible names.
 
 ### Page header and spacing rule
 
-- Use `PageContentLayout` for the page title. It renders [`PageIntro`](src/components/organisms/PageIntro.organism.vue). For an illustrated header, pass `illustrated` to the layout. Below `40rem` of header width, the text uses the full row.
+- Use `PageContentLayout` for the page title. It renders [`PageIntro`](src/components/organisms/PageIntro.organism.vue). Keep the title at the top of the row when adjacent controls are taller. For an illustrated header, pass `illustrated` to the layout. Below `40rem` of header width, the text uses the full row.
 - Let `AppShellLayout` supply the outer gutter for shell pages. Its default is `1rem` on all sides. Do not add that gutter again on a page or table.
 - If content follows the intro, let `PageContentLayout` supply the `1rem` gap (`--sm-s4`). Measure from the bottom of the entire intro, including its illustration. Keep this gap out of individual titles, tables, and pages.
 - After a change to the header or page layout, check the rendered page at wide and narrow widths. Verify the intro gap and the shell gutter separately. For an illustrated page, check both the visible and hidden illustration states.
@@ -54,6 +54,8 @@ Use the `toolbar` slot for related detail actions beside the page title. Pass it
 Group related Vue form fields and local status flags in one `reactive()` object. For example, use `form.email`, `form.password`, and `form.pending` instead of a separate `ref()` for each value. Send only the API request fields to the service.
 
 For each new or refactored stateful form, put its TypeScript composable in `frontend/src/<feature>/form/`. Create the draft and local status inside the function so each form instance has independent state. The composable owns validation, error visibility, option queries, retry actions, and submission when applicable. It can call other composables and services. Keep the `.vue` file in its [atomic component layer](#atomic-design-rule). It owns field order, labels, control attributes, and component events.
+
+Keep custom field checks in [`field-validators.ts`](src/utils/field-validators.ts). Form composables select the checks and control feedback. Quote components share the [editable field order](src/quotes/quote-display-fields.ts). Validation and draft reset do not use that order.
 
 For example, [`useProjectDraftForm`](src/projects/form/use-project-draft-form.ts) owns the selected state, roof options, and field feedback. It uses [`useStatePicker`](src/locations/use-state-picker.ts) for state search and pagination. [`useRegisterForm`](src/auth/form/use-register-form.ts) owns the registration draft, submission, and feedback. The registration component emits `registered` after success.
 
@@ -83,7 +85,7 @@ The page supplies the table, its columns, and its empty state. Use the `row-acti
 
 Declare page routes in `src/<feature>/<feature>-routes.ts`. Keep route props with their page records. Use a name from [`RouteName`](src/router/model/route-name.model.ts), a path, and a lazy component import. Check the array with `satisfies PageRoute[]`.
 
-Import each feature's routes into [`router.ts`](src/router/router.ts). Place [Home](src/home/home-routes.ts) and [Projects](src/projects/projects-routes.ts) under the shell's `children`. Home uses the empty child path, so it opens at `/`. Place standalone routes such as [Sign-in](src/auth/auth-routes.ts) at the top level before the catch-all redirect.
+Import each feature's routes into [`router.ts`](src/router/router.ts). Place [Home](src/home/home-routes.ts), [Projects](src/projects/projects-routes.ts), and [Quotes](src/quotes/quotes-routes.ts) under the shell's `children`. Home uses the empty child path, so it opens at `/`. Place standalone routes such as [Sign-in](src/auth/auth-routes.ts) at the top level before the catch-all redirect.
 
 Pages and API endpoints require a session by default. The only public page is `/sign-in`, which also contains the registration form. The [API route catalog](src/api/api-routes.ts) marks login, registration, and CSRF with `public: true`. Home accepts either account role.
 
@@ -105,7 +107,7 @@ The [AccountLogout molecule](src/components/molecules/AccountLogout.molecule.vue
 
 ## API requests
 
-Declare each frontend API path in `src/<feature>/<feature>-api-routes.ts`, relative to `appConfig.apiPrefix`. Keep path parameters and public access flags with the path. Import each feature catalog into [`API_ROUTES`](src/api/api-routes.ts) and use a unique key for each endpoint. The current catalogs belong to [Auth](src/auth/auth-api-routes.ts), [Projects](src/projects/projects-api-routes.ts), and [Locations](src/locations/locations-api-routes.ts).
+Declare each frontend API path in `src/<feature>/<feature>-api-routes.ts`, relative to `appConfig.apiPrefix`. Keep path parameters and public access flags with the path. Import each feature catalog into [`API_ROUTES`](src/api/api-routes.ts) and use a unique key for each endpoint. The catalogs belong to [Auth](src/auth/auth-api-routes.ts), [Projects](src/projects/projects-api-routes.ts), [Quotes](src/quotes/quotes-api-routes.ts), and [Locations](src/locations/locations-api-routes.ts).
 
 The [Ky client](src/api/api-client.service.ts) exposes `client.get`, `client.post`, `client.put`, and `client.delete` directly. Use `API_ROUTES` in callers. For project edits and deletions, call `.path(projectId)`.
 
@@ -117,7 +119,7 @@ The [Projects page](src/components/pages/projects/Projects.page.vue) reads the a
 
 The Projects page uses the shared solar array illustration beside its title. The table fills the space below the heading within the shell's content gutter. Long lists scroll inside the table. The pagination controls stay at the bottom. On narrow screens, the table scrolls horizontally.
 
-Each row has a **View** button that opens the [Project Details page](src/components/pages/projects/ProjectDetails.page.vue) at `/projects/:projectId/details`. The page selects the row from the account's list cache and passes it to the detail component for that role. **View** sends no additional request. **Back to projects** restores the page and state filter. On a reload or a direct visit without cached data, the page requests only the source list page. If the ID is absent, the back button remains available.
+Each row has a **View** button that opens the [Project Details page](src/components/pages/projects/ProjectDetails.page.vue) at `/projects/:projectId/details`. The page selects the row from the account's list cache and passes it to the detail component for that role. On a cache miss, it requests the source project list page. A visible project loads its quote table separately. **Back to projects** restores the page and state filter. If the project is absent, the back button remains available.
 
 Installers can select or clear a state on **Open projects**. Either change returns to page 1. The [installer detail component](src/components/organisms/projects/InstallerProjectDetail.organism.vue) shows read-only rows for the project ID, revision, ZIP code, state, roof type, and average monthly electric bill. The installer response excludes the street address and homeowner note. See the [backend visibility contract](../backend/marketplace/projects/README.md#read-projects).
 
@@ -175,6 +177,16 @@ const { data, isPending, isError, error, refetch } = useQuery(
 ```
 
 Use `isPending` for the initial wait, `isError` for a failure, and `data.items` for a successful result. Bind a retry button to `@click="refetch()"`. Ky and Vue Query do not retry failures automatically. Each page, size, and state filter has its own cache key. The query passes TanStack's abort signal to Ky.
+
+## Quotes
+
+**Project details** shows a paginated [quote table](src/components/organisms/quotes/QuoteTable.organism.vue) below the project fields. The table fills the remaining height above the bottom gutter. If the fields and table need more space, the page scrolls. Both roles see only offers that installers did not withdraw. Homeowners see offers from all installers for their own project. Installers see only their own offers. Each row has a **View** button that opens the [quote detail page](src/components/pages/quotes/QuoteDetails.page.vue). The table and detail page show the backend's price per watt.
+
+Installers can also open **My quotes** from the sidebar. This list includes their offers across projects, including closed projects. A project filter alone does not hide withdrawn quotes. Only an accepted quote detail requests the street address through the [installer address endpoint](../backend/marketplace/quotes/README.md#installer-routes).
+
+From either table, an installer sees **Edit** and **Withdraw** beside the title of their pending quote. **Edit** opens the offer fields in place. **Cancel** discards the draft. **Save** replaces the offer terms; the backend recalculates the price per watt. **Withdraw** requires confirmation and changes the status to `withdrawn`. The quote disappears from **Project details** but stays in **My quotes** unless a status filter excludes it. Both operations return to the source table after success. Homeowners and installers with nonpending quotes see read-only details.
+
+On an open project, **Create quote** opens the [quote dialog](src/components/organisms/quotes/CreateQuoteDialog.organism.vue). The form submits the offer terms and the project revision the installer reviewed. A successful request closes the dialog, shows one toast, and refreshes the installer's quote list. The installer can submit another offer on the same project. See the [offer contract](../backend/marketplace/quotes/README.md#offer-terms).
 
 ## When to debounce input
 
@@ -246,7 +258,7 @@ For example, `BaseIcon` uses `--size-base-icon-local` for both dimensions.
 The app header and browser favicon use the same [SolarMatch mark](public/solarmatch-mark.svg): a sun above four tilted panel cells. The square mark has light and dark versions within one SVG. In the header, the adjacent SolarMatch name supplies the accessible text.
 
 `AppShellLayout` uses the full width. Its `main` supplies a `1rem` gutter on all sides for every shell page. Keep this outer padding in the shell. `AppHeader` uses a `0.75rem` side gutter. Set `--sm-shell-gutter` to override both defaults.
-The [navigation sidebar](src/components/organisms/NavigationSidebar.organism.vue) displays links in list order for each role. Both the [installer list](src/components/organisms/navigation/installer-navigation.ts) and the [homeowner list](src/components/organisms/navigation/homeowner-navigation.ts) contain Home, then Projects. The sidebar toggle saves the expanded or compact state in `sessionStorage` for the current tab. A reload preserves that choice. Without a valid saved choice, the sidebar starts compact (a 3rem icon rail) on screens up to 40rem wide and expanded on wider screens.
+The [navigation sidebar](src/components/organisms/NavigationSidebar.organism.vue) displays links in list order for each role. Both the [installer list](src/components/organisms/navigation/installer-navigation.ts) and the [homeowner list](src/components/organisms/navigation/homeowner-navigation.ts) start with Home and Projects. The installer list also includes My quotes. The sidebar toggle saves the expanded or compact state in `sessionStorage` for the current tab. A reload preserves that choice. Without a valid saved choice, the sidebar starts compact (a 3rem icon rail) on screens up to 40rem wide and expanded on wider screens.
 Use `--sm-sidebar-width` to change the expanded width (13rem by default). Add links to named Vue routes as pages become available.
 Keep future shadcn-vue adaptations inside SolarMatch components. The scaffold does not require Tailwind.
 
