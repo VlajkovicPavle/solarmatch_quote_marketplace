@@ -98,8 +98,10 @@ export const en = {
     dark: 'Dark',
   },
   landing: {
-    title: 'Solar quote marketplace',
-    intro: 'SolarMatch connects homeowners with solar installers.',
+    title: 'From rooftop to quote',
+    postProject: 'Post a project',
+    receiveQuotes: 'Receive quotes',
+    compareOffers: 'Compare offers',
   },
   dialog: {
     cancel: 'Cancel',

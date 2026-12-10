@@ -7,6 +7,7 @@ from marketplace.quotes.quote_filters import QuoteFilters
 
 class QuoteListRequestDTO(PagedListRequestDTO[QuoteFilters]):
     status: QuoteStatus | None = Field(default=None, strict=False)
+    exclude_status: QuoteStatus | None = Field(default=None, strict=False)
     project_id: int | None = Field(default=None, gt=0)
 
     @field_validator("project_id", mode="before")
@@ -17,4 +18,8 @@ class QuoteListRequestDTO(PagedListRequestDTO[QuoteFilters]):
         return int(value)
 
     def _criterion(self) -> QuoteFilters:
-        return QuoteFilters(self.status, self.project_id)
+        return QuoteFilters(
+            status=self.status,
+            project_id=self.project_id,
+            exclude_status=self.exclude_status,
+        )

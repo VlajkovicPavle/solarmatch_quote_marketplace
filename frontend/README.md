@@ -87,6 +87,8 @@ Import each feature's routes into [`router.ts`](src/router/router.ts). Place [Ho
 
 Pages and API endpoints require a session by default. The only public page is `/sign-in`, which also contains the registration form. The [API route catalog](src/api/api-routes.ts) marks login, registration, and CSRF with `public: true`. Home accepts either account role.
 
+Below the shared Home title, **From rooftop to quote**, the [marketplace guide](src/components/organisms/home/MarketplaceGuide.organism.vue) spans the full content width. The tinted blueprint grid centers the solar array in a shallow 4:1 frame and preserves its proportions. Three numbered steps follow: **Post a project**, **Receive quotes**, and **Compare offers**. On narrow screens, the steps form a single column.
+
 Before entry to a protected route, the router checks the shared account query. If there is no cached result, it waits for `GET /me/v1`. The [session guard](src/router/session.guard.ts) accepts either role and does not redirect installers from `/projects`. A `401` sends the visitor to `/sign-in` before the header, sidebar, or page appears. Direct visits to `/sign-in` skip the account check. Django enforces access on every protected API operation.
 
 The [sign-in page](src/components/pages/auth/SignIn.page.vue) centers one visible form and shows login by default at `/sign-in`. **Create an account** opens `/sign-in#register`. **Log in** and successful registration open `/sign-in#login`. Both links preserve the form drafts. Short screens can scroll to the end of the form.

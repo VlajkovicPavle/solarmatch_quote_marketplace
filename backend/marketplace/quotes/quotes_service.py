@@ -47,6 +47,8 @@ def find_quotes(
     criteria = query.criteria
     if criteria is not None and criteria.status is not None:
         quotes = quotes.filter(status=criteria.status)
+    if criteria is not None and criteria.exclude_status is not None:
+        quotes = quotes.exclude(status=criteria.exclude_status)
     if criteria is not None and criteria.project_id is not None:
         quotes = quotes.filter(project_id=criteria.project_id)
     return _quote_page(quotes.order_by("id"), query.page, from_quote)

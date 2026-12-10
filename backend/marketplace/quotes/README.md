@@ -15,7 +15,9 @@ All paths below start with `/api/installer/v1`. Each route uses the installer pr
 | PUT | `/quotes/{id}/edit` | `200`, with the replacement terms and calculated price per watt. |
 | DELETE | `/quotes/{id}/withdraw` | `204`, with no body. The quote retains its row with status `withdrawn`. |
 
-The list accepts `status`, `project_id`, or both. Omit both filters for all owned quotes. Detail, address, edit, and withdrawal accept no query parameters.
+The list accepts any combination of `status`, `exclude_status`, and `project_id`. The service applies all filters before pagination.
+`exclude_status=withdrawn` hides withdrawn quotes. A `project_id` filter alone includes withdrawn quotes for that project.
+Detail, address, edit, and withdrawal accept no query parameters.
 Withdrawal accepts no body. GET responses prohibit cache storage.
 
 Each quote response contains `id`, `project_id`, the seven offer fields, `status`, and `price_per_watt`. Decimal values are strings.

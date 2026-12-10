@@ -8,6 +8,7 @@ from marketplace.quotes.models.enums import QuoteStatus
 class QuoteFilters:
     status: QuoteStatus | None
     project_id: int | None
+    exclude_status: QuoteStatus | None = None
 
 
 class QuoteSort(StrEnum):
