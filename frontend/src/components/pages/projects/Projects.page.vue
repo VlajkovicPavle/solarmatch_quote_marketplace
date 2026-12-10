@@ -22,7 +22,6 @@ import {
 import { projectsQuery } from '../../../projects/projects-query.service'
 import { projectListQueryParams } from '../../../projects/projects-routes'
 import { RouteName } from '../../../router/model/route-name.model'
-import BaseButton from '../../atoms/BaseButton.atom.vue'
 import BaseTable from '../../atoms/BaseTable.atom.vue'
 import CollectionState from '../../molecules/CollectionState.molecule.vue'
 import PaginationControls from '../../molecules/PaginationControls.molecule.vue'
@@ -83,12 +82,15 @@ function showPage(page: number, stateCode?: string) {
   })
 }
 
-function viewProject(projectId: number) {
-  return router.push({
-    name: RouteName.ProjectDetails,
-    params: { projectId },
-    query: projectListQueryParams(props.page, stateFilter.value),
-  })
+function projectLink({ id }: ProjectRow) {
+  return {
+    to: {
+      name: RouteName.ProjectDetails,
+      params: { projectId: id },
+      query: projectListQueryParams(props.page, stateFilter.value),
+    },
+    'aria-label': t('projects.viewProject', { id }),
+  }
 }
 </script>
 
@@ -118,14 +120,8 @@ function viewProject(projectId: number) {
         :columns="columns"
         :rows="data?.items ?? []"
         :row-key="(row) => row.id"
+        :row-link="projectLink"
       >
-        <template #row-actions="{ row }">
-          <BaseButton
-            :aria-label="t('projects.viewProject', { id: row.id })"
-            @click="viewProject(row.id)"
-            >{{ t('projects.view') }}</BaseButton
-          >
-        </template>
         <template v-if="state !== CollectionStatus.Ready" #body-state>
           <CollectionState
             :state="state"

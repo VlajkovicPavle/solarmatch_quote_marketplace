@@ -1,12 +1,14 @@
 <script setup lang="ts" generic="Row extends object">
 import type { VNode } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import type { TableColumn } from '../../collections/model/table-column.model'
 
 defineProps<{
   rows: readonly Row[]
   columns: readonly TableColumn<Row>[]
   rowKey: (row: Row) => string | number
+  rowLink?: (row: Row) => { to: RouteLocationRaw; 'aria-label': string }
   label: string
 }>()
 const slots = defineSlots<{
@@ -54,12 +56,22 @@ const { t } = useI18n()
           </td>
         </tr>
         <template v-else>
-          <tr v-for="row in rows" :key="rowKey(row)" data-slot="table-row">
+          <tr
+            v-for="row in rows"
+            :key="rowKey(row)"
+            data-slot="table-row"
+            :class="{ 'linked-row': rowLink }"
+          >
             <td
-              v-for="column in columns"
+              v-for="(column, index) in columns"
               :key="column.key"
               data-slot="table-cell"
             >
+              <RouterLink
+                v-if="rowLink && index === 0"
+                class="row-link"
+                v-bind="rowLink(row)"
+              />
               <slot name="cell" :row="row" :column="column">{{
                 row[column.key]
               }}</slot>
@@ -117,6 +129,20 @@ tr {
 tbody.has-state {
   display: flex;
   flex-direction: column;
+}
+.linked-row {
+  position: relative;
+}
+.linked-row:hover,
+.linked-row:focus-within {
+  background: var(--sm-surface);
+}
+.row-link {
+  position: absolute;
+  inset: 0;
+}
+.row-link:focus-visible {
+  outline-offset: calc(-1 * var(--sm-focus-width));
 }
 .state-row {
   margin-block: auto;

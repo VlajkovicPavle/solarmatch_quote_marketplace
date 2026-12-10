@@ -52,7 +52,7 @@ The caller controls `editing` and handles `edit`, `save`, and `cancel`. Keep the
 
 [`DetailWithTable`](../src/components/organisms/DetailWithTable.organism.vue) places the `detail` slot above a named section with a `table` slot. Pass the localized section heading as `tableTitle`. Both slots use the same available width. A wide table scrolls within its section.
 
-The page supplies the table, its columns, and its empty state. Use the `row-actions` slot on [`BaseTable`](../src/components/atoms/BaseTable.atom.vue) for actions such as **View** or **Accept**. The slot supplies the current `row`; the page owns the permissions, confirmation, and action handlers.
+The page supplies the table, its columns, and its empty state. For detail navigation, pass `rowLink` to [`BaseTable`](../src/components/atoms/BaseTable.atom.vue). Return the detail route and a localized `aria-label` for each row. The native link covers the data row without replacing its table cells. Hover highlights the row. Tab moves focus to the link and shows a row outline. Enter opens the detail page. Do not place other controls in a linked row. Put actions such as **Accept** on the detail page.
 
 ## When to debounce input
 

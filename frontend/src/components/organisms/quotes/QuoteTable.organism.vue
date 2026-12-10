@@ -66,20 +66,20 @@ function showPage(page: number) {
   )
 }
 
-function viewQuote(quoteId: number) {
+function quoteDetailRoute(quoteId: number) {
   const { query } = quoteListRoute(source.value)
   if (props.projectId === undefined) {
-    return router.push({
+    return {
       name: RouteName.QuoteDetails,
       params: { quoteId },
       query,
-    })
+    }
   }
-  return router.push({
+  return {
     name: RouteName.ProjectQuoteDetails,
     params: { projectId: props.projectId, quoteId },
     query,
-  })
+  }
 }
 </script>
 
@@ -103,6 +103,12 @@ function viewQuote(quoteId: number) {
         :rows="data?.items ?? []"
         :columns="columns"
         :row-key="(row) => row.id"
+        :row-link="
+          (row) => ({
+            to: quoteDetailRoute(row.id),
+            'aria-label': t('quotes.viewQuote', { id: row.id }),
+          })
+        "
       >
         <template #header="{ column }">
           <SortHeader
@@ -114,18 +120,10 @@ function viewQuote(quoteId: number) {
           <template v-else>{{ column.label }}</template>
         </template>
         <template #cell="{ row, column }">
-          {{
-            column.key === 'status'
-              ? t(`quotes.statuses.${row.status}`)
-              : row[column.key]
-          }}
-        </template>
-        <template #row-actions="{ row }">
-          <BaseButton
-            :aria-label="t('quotes.viewQuote', { id: row.id })"
-            @click="viewQuote(row.id)"
-            >{{ t('quotes.view') }}</BaseButton
-          >
+          <template v-if="column.key === 'status'">
+            {{ t(`quotes.statuses.${row.status}`) }}
+          </template>
+          <template v-else>{{ row[column.key] }}</template>
         </template>
         <template v-if="state !== CollectionStatus.Ready" #body-state>
           <CollectionState
@@ -157,7 +155,7 @@ function viewQuote(quoteId: number) {
   min-inline-size: 0;
 }
 .embedded {
-  min-block-size: 12rem;
+  grid-template-rows: auto minmax(20rem, 1fr);
 }
 .table-scroll {
   contain: size;
