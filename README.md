@@ -2,54 +2,30 @@
 
 ## Quick start with Docker Compose
 
-1. From the repository root, start the app:
-
-   ```sh
-   docker compose up
-   ```
-
-2. When Vite is ready, open <http://127.0.0.1:5173/>.
-
-You only need Docker with Compose. The default configuration needs no `.env` file.
-Compose starts PostgreSQL. The `demo-init` service applies the migrations and loads the demo before Django and Vite start.
-The [health endpoint](http://127.0.0.1:5173/api/public/v1/health) uses the same port as the app.
-
-To change the credentials or ports, copy [`.env.example`](.env.example) to `.env` before startup.
-`FRONTEND_PORT` and `POSTGRES_HOST_PORT` control the ports on `127.0.0.1`.
-PostgreSQL applies its initial credentials when it creates a database. Use the same database credentials on subsequent starts.
+1. Run `docker compose up` from the repository root. No `.env` file is necessary.
+2. Open <http://127.0.0.1:5173/>.
+3. Sign in with a demo account below.
 
 ### Demo logins
 
-The password for all five accounts is **`123`**.
+| Role | Name | Email | Password |
+| --- | --- | --- | --- |
+| Homeowner | Maya Chen | `owner1@example.com` | `123` |
+| Homeowner | Daniel Brooks | `owner2@example.com` | `123` |
+| Installer | Elena Ruiz, SunPeak Solar | `installer1@example.com` | `123` |
+| Installer | Noah Patel, BrightRoof Energy | `installer2@example.com` | `123` |
+| Installer | Zoe Carter, ClearSky Solar | `installer3@example.com` | `123` |
 
-| Role | Name | Email |
-| --- | --- | --- |
-| Homeowner | Maya Chen | `owner1@example.com` |
-| Homeowner | Daniel Brooks | `owner2@example.com` |
-| Installer | Elena Ruiz, SunPeak Solar | `installer1@example.com` |
-| Installer | Noah Patel, BrightRoof Energy | `installer2@example.com` |
-| Installer | Zoe Carter, ClearSky Solar | `installer3@example.com` |
+The demo starts with eight projects and sixteen quotes.
 
-Maya owns four projects in Massachusetts. Daniel owns four in California. Use either account for an independent trial.
+## Docker options
 
-| Project per homeowner | Initial state |
-| --- | --- |
-| Compare | Three installers each offer a pending quote. The lowest total and the lowest price per watt belong to different offers. |
-| Edit or withdraw | Elena offers two alternatives. Noah offers one. Zoe can submit her first offer. |
-| First quote | The project is open and has no quotes. |
-| Completed | One accepted quote and one declined quote. Elena wins Maya's project; Noah wins Daniel's. Only the winner has installer access to the street address. |
-
-The seed creates all five accounts, eight projects, and sixteen quotes in one transaction.
-If all five email addresses exist, it preserves the data. If only some exist, it reports a conflict.
-
-### Stop or reset the demo
-
-`docker compose down` stops the app and retains all data in the project’s `postgres_data` volume. Docker manages this volume.
-The volume starts empty on the first run; Compose does not copy databases from older anonymous volumes.
+- **Stop:** `docker compose down` keeps the demo data.
+- **Custom ports or credentials:** Copy [`.env.example`](.env.example) to `.env`. Keep the same PostgreSQL credentials for an existing database.
 
 **WARNING:** `docker compose down -v` deletes the project volume and all records in it. The next `docker compose up` creates a fresh demo.
 
-### Run the development servers outside Docker
+## Run the development servers outside Docker
 
 1. Run `docker compose run --rm demo-init` to start PostgreSQL and load the demo.
 2. Run `uv run --locked --env-file .env.example python backend/manage.py runserver 127.0.0.1:8000`. If you use a custom `.env`, specify that file instead.
