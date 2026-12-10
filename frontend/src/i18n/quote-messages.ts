@@ -5,6 +5,14 @@ export const quoteMessages = {
   projectQuotes: 'Project quotes',
   view: 'View',
   viewQuote: 'View quote {id}',
+  accept: 'Accept',
+  acceptQuote: 'Accept quote {id}',
+  acceptTitle: 'Accept quote {id}?',
+  acceptDescription:
+    'Total price: ${total_price}. Revision: {revision}. If you accept this quote, SolarMatch will close the project and decline all its other pending quotes.',
+  accepted: 'Quote accepted.',
+  refreshAcceptance:
+    'Refresh the project and quote to check whether you can accept this offer.',
   detailTitle: 'Quote {id}',
   detailFields: 'Quote details',
   updated: 'Quote updated.',

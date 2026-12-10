@@ -17,19 +17,26 @@ export function installerQuotesKey(accountId: number | undefined) {
   return [API_ROUTES.installerQuotes.path, Role.Installer, accountId]
 }
 
+export function homeownerProjectQuotesKey(
+  projectId: number | undefined,
+  accountId: number | undefined,
+) {
+  const path =
+    projectId === undefined
+      ? undefined
+      : API_ROUTES.projectQuotes.path(projectId)
+  return [path, Role.Homeowner, accountId]
+}
+
 export function quotesQuery(
   account: UserSummaryResponseDto | null | undefined,
   request: QuoteListRequestDto,
 ) {
   const projectId = request.project_id
   const installer = account?.type === Role.Installer
-  const path =
-    projectId === undefined
-      ? undefined
-      : API_ROUTES.projectQuotes.path(projectId)
   const prefix = installer
     ? installerQuotesKey(account.id)
-    : [path, account?.type, account?.id]
+    : homeownerProjectQuotesKey(projectId, account?.id)
   return queryOptions({
     queryKey: [...prefix, request],
     queryFn: installer

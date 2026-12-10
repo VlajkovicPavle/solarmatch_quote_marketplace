@@ -13,7 +13,13 @@ import {
 import { useI18n } from 'vue-i18n'
 import BaseButton from '../atoms/BaseButton.atom.vue'
 
-defineProps<{ title: string; description: string; confirmLabel: string }>()
+defineProps<{
+  title: string
+  description: string
+  confirmLabel: string
+  pending?: boolean
+  confirmDisabled?: boolean
+}>()
 const emit = defineEmits<{ confirm: [] }>()
 const { t } = useI18n()
 </script>
@@ -35,7 +41,12 @@ const { t } = useI18n()
             }}</BaseButton>
           </AlertDialogCancel>
           <AlertDialogAction as-child>
-            <BaseButton @click="emit('confirm')">{{ confirmLabel }}</BaseButton>
+            <BaseButton
+              :loading="pending"
+              :disabled="confirmDisabled"
+              @click="emit('confirm')"
+              >{{ confirmLabel }}</BaseButton
+            >
           </AlertDialogAction>
         </div>
       </AlertDialogContent>

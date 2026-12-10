@@ -32,5 +32,5 @@ export const homeownerQuoteListSchema = z.object({
   items: z.array(homeownerQuoteSchema),
 })
 export const quoteAddressSchema = z.object({ street_address: z.string() })
-export type QuoteDto =
-  z.infer<typeof quoteSchema> | z.infer<typeof homeownerQuoteSchema>
+export type HomeownerQuoteDto = z.infer<typeof homeownerQuoteSchema>
+export type QuoteDto = z.infer<typeof quoteSchema> | HomeownerQuoteDto

@@ -88,6 +88,12 @@ function quoteDetailRoute(quoteId: number) {
     <div role="status">
       <p v-if="isError && state === CollectionStatus.Ready">
         {{ t('quotes.stale') }}
+        <BaseButton
+          :loading="isFetching"
+          @click="refetch({ cancelRefetch: false })"
+        >
+          {{ t('collection.retry') }}
+        </BaseButton>
       </p>
     </div>
     <div class="table-scroll">

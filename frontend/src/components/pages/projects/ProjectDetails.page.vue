@@ -89,7 +89,7 @@ const listRoute = computed(() => ({
       <template #detail>
         <HomeownerProjectDetail
           v-if="selected.homeowner"
-          :key="`${selected.accountId}:${project.id}`"
+          :key="`${selected.accountId}:${project.id}:${selected.homeowner.status}`"
           :project="selected.homeowner"
           :account-id="selected.accountId"
           :actions-target="`#${toolbarId}`"
@@ -99,6 +99,15 @@ const listRoute = computed(() => ({
           v-else-if="selected.installer"
           :project="selected.installer"
         />
+        <div v-if="selected.homeowner && isError" role="alert">
+          <p>{{ t('projects.error') }}</p>
+          <BaseButton
+            :loading="isFetching"
+            @click="refetch({ cancelRefetch: false })"
+          >
+            {{ t('collection.retry') }}
+          </BaseButton>
+        </div>
       </template>
       <template #table>
         <QuoteTable

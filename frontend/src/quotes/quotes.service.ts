@@ -1,5 +1,6 @@
 import { client } from '../api/api-client.service'
 import { API_ROUTES } from '../api/api-routes'
+import type { AcceptQuoteRequestDto } from './dto/accept-quote-request.dto'
 import type { CreateQuoteRequestDto } from './dto/create-quote-request.dto'
 import type { QuoteListRequestDto } from './dto/quote-list-request.dto'
 import type { QuoteTermsRequestDto } from './dto/quote-terms-request.dto'
@@ -67,4 +68,14 @@ export async function editQuote(
 
 export async function withdrawQuote(id: number, signal: AbortSignal) {
   await client.delete(API_ROUTES.withdrawQuote.path(id), { signal })
+}
+
+export function acceptQuote(
+  projectId: number,
+  quoteId: number,
+  request: AcceptQuoteRequestDto,
+) {
+  return client.post(API_ROUTES.acceptQuote.path(projectId, quoteId), {
+    json: request,
+  })
 }
