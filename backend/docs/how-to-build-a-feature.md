@@ -54,13 +54,13 @@ Add an empty `__init__.py` only when Django needs it for migration discovery. Ke
 - Share fixtures in the nearest common `conftest.py`. Reuse the PostgreSQL registration in [`backend/conftest.py`](../conftest.py).
 - For lock contention, use [the two-connection helper](../test_infrastructure/postgres_concurrency.py). Keep both operations and expected outcomes in the feature test.
 
-Run the relevant suites from the repository root. For one feature, use `uv run --locked pytest backend/marketplace/tests/actions`.
+From the repository root, run `uv run --locked pytest` for the full suite. For one feature, use `uv run --locked pytest backend/marketplace/tests/actions`.
 Tests use the environment in `pyproject.toml`. Integration and live HTTP tests require Docker. Testcontainers starts PostgreSQL 17 without the local database or `.env`.
 
 ```sh
-uv run --locked pytest backend/*/tests/*/unit
-uv run --locked pytest backend/*/tests/*/integration
-uv run --locked pytest backend/*/tests/*/e2e
+uv run --locked pytest -k unit
+uv run --locked pytest -k integration
+uv run --locked pytest -k e2e
 ```
 
 ## Ruff checks

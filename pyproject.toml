@@ -17,6 +17,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
 pythonpath = ["backend"]
 testpaths = ["backend"]
 DJANGO_SETTINGS_MODULE = "config.settings"

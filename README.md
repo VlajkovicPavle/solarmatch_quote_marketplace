@@ -63,6 +63,11 @@ The volume starts empty on the first run; Compose does not copy databases from o
 
 If you change `POSTGRES_HOST_PORT`, set `POSTGRES_PORT` to the same value for Django outside Docker.
 
+## Run the backend tests
+
+From the repository root, run `uv run --locked pytest`. The full suite requires Docker for a separate PostgreSQL test database.
+For unit tests only, run `uv run --locked pytest -k unit`. Unit tests do not require Docker.
+
 [Documentation index: architecture, module contracts, tests, and contributor guide](docs_index.yaml)
 
 ## TODO
