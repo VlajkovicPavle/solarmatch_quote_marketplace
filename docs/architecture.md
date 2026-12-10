@@ -15,7 +15,7 @@ SolarMatch is a modular monolith. One Django process serves the API. Two Django 
 | [Actions](../backend/marketplace/actions/README.md) | Quote acceptance. One transaction changes both the project and its quotes. |
 | [Vue client](../frontend/README.md) | Browser routes, component state, theme, and user feedback. |
 
-Product code follows the Django app, then the feature. Routes, migrations, and model discovery belong to the app. See the [source layout](how-to-build-a-feature.md#source-layout).
+Product code follows the Django app, then the feature. Routes, migrations, and model discovery belong to the app. See the [source layout](../backend/docs/how-to-build-a-feature.md#source-layout).
 
 Each frontend feature owns its API paths in `frontend/src/<feature>/<feature>-api-routes.ts`. The [shared API catalog](../frontend/src/api/api-routes.ts) combines the feature catalogs for all callers.
 

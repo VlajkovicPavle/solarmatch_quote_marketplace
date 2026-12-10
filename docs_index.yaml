@@ -7,6 +7,11 @@ project:
 
 modules:
   frontend: frontend/README.md
+  frontend/how-to-build-a-feature: frontend/docs/how-to-build-a-feature.md
+  frontend/user-flows: frontend/docs/user-flows.md
+  frontend/ui-conventions: frontend/docs/ui-conventions.md
+  frontend/api-and-state: frontend/docs/api-and-state.md
+  backend/how-to-build-a-feature: backend/docs/how-to-build-a-feature.md
   backend/users: backend/users/README.md
   backend/infrastructure: backend/infrastructure/README.md
   backend/marketplace/locations: backend/marketplace/locations/README.md
