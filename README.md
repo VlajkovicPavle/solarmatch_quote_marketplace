@@ -1,10 +1,40 @@
 # SolarMatch
 
-Homeowners publish solar projects, compare quotes, and accept one offer. Installers find open projects and submit offers through the Django API.
+## Quick start with Docker Compose
 
-`Python 3.12+` · `Django 6.1` · `PostgreSQL 17` · `Pydantic` · `pytest` · `Docker Compose`
+```sh
+docker compose up
+```
+
+On `main`, Compose starts only PostgreSQL. Follow [Run locally](#run-locally) for the database configuration, migrations, API, and client.
+
+### Demo credentials
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Homeowner | `homeowner@example.com` | `SolarMatchDemo1!` |
+| Installer | `installer@example.com` | `SolarMatchDemo1!` |
+
+Startup does not create these accounts. After the migrations, run this command once per fresh local database from the repository root:
+
+```sh
+uv run --locked --env-file .env python backend/manage.py shell <<'PY'
+from django.db import transaction
+from users.dto.create_account_dto import create_account_adapter
+from users.users_service import create_account
+
+with transaction.atomic():
+    for role in ("homeowner", "installer"):
+        create_account(create_account_adapter.validate_python({
+            "type": role, "name": "Demo", "surname": role.capitalize(),
+            "email": f"{role}@example.com", "password": "SolarMatchDemo1!",
+        }))
+PY
+```
 
 ## Run locally
+
+On `main`, Compose starts only PostgreSQL. Use these steps to run the API and client on your host:
 
 1. Install uv and Docker with Compose.
 2. From the repository root, copy `.env.example` to `.env` on the first run.
@@ -37,10 +67,10 @@ Homeowners publish solar projects, compare quotes, and accept one offer. Install
 
 10. Open <http://127.0.0.1:5173/>. See the [frontend guide](frontend/README.md) for checks and the API proxy.
 
+## About SolarMatch
+
+Homeowners publish solar projects, compare quotes, and accept one offer. Installers find open projects and submit offers through the Django API.
+
+`Python 3.12+` · `Django 6.1` · `PostgreSQL 17` · `Pydantic` · `pytest` · `Docker Compose`
+
 [Documentation index: architecture, module contracts, tests, and contributor guide](docs_index.yaml)
-
-## TODO
-
-- [ ] Add the marketplace screens and their Vitest tests to the Vue scaffold.
-- [ ] Start the client, API, and database with one Compose command.
-- [ ] Add a command to load demo data and an account for each role.
