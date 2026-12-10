@@ -1,25 +1,21 @@
 # SolarMatch
 
-Homeowners publish solar projects, compare quotes, and accept one offer. Installers find open projects and submit offers through the Django API.
+## Quick start with Docker Compose
 
-`Python 3.12+` · `Django 6.1` · `PostgreSQL 17` · `Pydantic` · `pytest` · `Docker Compose`
-
-## Run locally
-
-Docker with Compose is the only prerequisite. From the repository root:
-
-1. Start the app:
+1. From the repository root, start the app:
 
    ```sh
    docker compose up
    ```
 
-2. When Vite is ready, open <http://127.0.0.1:5173/>. The health endpoint is available at <http://127.0.0.1:5173/api/public/v1/health>.
+2. When Vite is ready, open <http://127.0.0.1:5173/>.
 
-The `demo-init` service applies the migrations and loads the demo before the API starts.
+You only need Docker with Compose. The default configuration needs no `.env` file.
+Compose starts PostgreSQL. The `demo-init` service applies the migrations and loads the demo before Django and Vite start.
+The [health endpoint](http://127.0.0.1:5173/api/public/v1/health) uses the same port as the app.
 
-Neither service needs a local `.env` file. The root [`.env.example`](.env.example) lists the public local defaults.
-Copy it to `.env` to override the credentials, `FRONTEND_PORT`, or `POSTGRES_HOST_PORT`. Published ports bind to `127.0.0.1`.
+To change the credentials or ports, copy [`.env.example`](.env.example) to `.env` before startup.
+`FRONTEND_PORT` and `POSTGRES_HOST_PORT` control the ports on `127.0.0.1`.
 PostgreSQL applies its initial credentials when it creates a database. Use the same database credentials on subsequent starts.
 
 ### Demo logins
@@ -43,7 +39,7 @@ Maya owns four projects in Massachusetts. Daniel owns four in California. Use ei
 | First quote | The project is open and has no quotes. |
 | Completed | One accepted quote and one declined quote. Elena wins Maya's project; Noah wins Daniel's. Only the winner has installer access to the street address. |
 
-The seed creates five accounts, eight projects, and sixteen quotes in one transaction.
+The seed creates all five accounts, eight projects, and sixteen quotes in one transaction.
 If all five email addresses exist, it preserves the data. If only some exist, it reports a conflict.
 
 ### Stop or reset the demo
@@ -51,17 +47,21 @@ If all five email addresses exist, it preserves the data. If only some exist, it
 `docker compose down` stops the app and retains all data in the project’s `postgres_data` volume. Docker manages this volume.
 The volume starts empty on the first run; Compose does not copy databases from older anonymous volumes.
 
-**WARNING:** `docker compose down -v` deletes the project volume and all records in it. For a fresh demo, repeat the startup after this command.
+**WARNING:** `docker compose down -v` deletes the project volume and all records in it. The next `docker compose up` creates a fresh demo.
 
 ### Run the development servers outside Docker
 
-1. Copy `.env.example` to `.env` if no root `.env` exists.
-2. Run `docker compose up -d --wait postgres`.
-3. Run `uv run --locked --env-file .env python backend/manage.py migrate`.
-4. Run `uv run --locked --env-file .env python backend/manage.py runserver 127.0.0.1:8000`.
-5. Start the client with the [frontend guide](frontend/README.md#run-and-check).
+1. Run `docker compose run --rm demo-init` to start PostgreSQL and load the demo.
+2. Run `uv run --locked --env-file .env.example python backend/manage.py runserver 127.0.0.1:8000`. If you use a custom `.env`, specify that file instead.
+3. Start the client with the [frontend guide](frontend/README.md#run-and-check).
 
 If you change `POSTGRES_HOST_PORT`, set `POSTGRES_PORT` to the same value for Django outside Docker.
+
+## About SolarMatch
+
+Homeowners publish solar projects, compare quotes, and accept one offer. Installers find open projects and submit offers through the Django API.
+
+`Python 3.12+` · `Django 6.1` · `PostgreSQL 17` · `Pydantic` · `pytest` · `Docker Compose`
 
 ## Run the backend tests
 
@@ -69,7 +69,3 @@ From the repository root, run `uv run --locked pytest`. The full suite requires 
 For unit tests only, run `uv run --locked pytest -k unit`. Unit tests do not require Docker.
 
 [Documentation index: architecture, module contracts, tests, and contributor guide](docs_index.yaml)
-
-## TODO
-
-- [ ] Add the marketplace screens and their Vitest tests to the Vue scaffold.
