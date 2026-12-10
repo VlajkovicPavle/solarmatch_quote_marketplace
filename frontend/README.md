@@ -22,12 +22,12 @@ Set `VITE_API_PREFIX` in `frontend/.env` to the public API path, such as `/api` 
 In `frontend/.env`, set `BACKEND_URL` to the Django origin and `BACKEND_API_PATH` to its API base path. For local Django, use `http://127.0.0.1:8000` and `/api`, respectively.
 Vite replaces `VITE_API_PREFIX` with `BACKEND_API_PATH` and forwards the request to `BACKEND_URL`. It preserves the browser host for Django's CSRF check. In production, configure the reverse proxy to use the same paths.
 
-| Command                | Purpose                                      |
-| ---------------------- | -------------------------------------------- |
-| `npm run lint`         | Check Vue and TypeScript with ESLint.        |
-| `npm run format:check` | Check formatting with Prettier.              |
-| `npm run format`       | Apply Prettier.                              |
-| `npm run typecheck`    | Check TypeScript and Vue templates.          |
-| `npm run build`        | Check types and create `dist/`.              |
-| `npm run preview`      | Serve the production build locally.          |
-| `npm test`             | Run Vitest. No suites exist in the scaffold. |
+| Command                | Purpose                                                     |
+| ---------------------- | ----------------------------------------------------------- |
+| `npm run lint`         | Check Vue and TypeScript with ESLint.                       |
+| `npm run format:check` | Check formatting with Prettier.                             |
+| `npm run format`       | Apply Prettier.                                             |
+| `npm run typecheck`    | Check TypeScript and Vue templates.                         |
+| `npm run build`        | Check types and create `dist/`.                             |
+| `npm run preview`      | Serve the production build locally.                         |
+| `npm test`             | Run the frontend Vitest suites in [`test/`](test/).         |
