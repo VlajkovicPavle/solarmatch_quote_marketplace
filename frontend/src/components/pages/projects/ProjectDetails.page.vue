@@ -5,8 +5,8 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { Role } from '../../../auth/model/role.model'
 import { currentUserQuery } from '../../../auth/user.service'
-import { DEFAULT_PAGE_SIZE } from '../../../collections/pagination-defaults'
-import { projectsQuery } from '../../../projects/projects-query.service'
+import { ProjectStatus } from '../../../projects/model/project-status.model'
+import { projectDetailQuery } from '../../../projects/projects-query.service'
 import { projectListQueryParams } from '../../../projects/projects-routes'
 import { RouteName } from '../../../router/model/route-name.model'
 import BaseButton from '../../atoms/BaseButton.atom.vue'
@@ -27,38 +27,24 @@ const props = defineProps<{
 const router = useRouter()
 const toolbarId = 'project-detail-actions'
 const { t } = useI18n()
-const { data: account } = useQuery({ ...currentUserQuery, enabled: false })
-const stateFilter = computed(() =>
-  account.value?.type === Role.Installer ? props.stateCode : undefined,
+const session = useQuery({ ...currentUserQuery, enabled: false })
+const account = computed(() =>
+  session.isSuccess.value ? session.data.value : null,
 )
-const { data, isError, isPending, isFetching, refetch } = useQuery(
-  computed(() => ({
-    ...projectsQuery(account.value, {
-      page: props.page,
-      size: DEFAULT_PAGE_SIZE,
-      state: stateFilter.value,
-    }),
-    refetchOnMount: false,
-  })),
+const detail = useQuery(
+  computed(() => projectDetailQuery(account.value, Number(props.projectId))),
 )
-function findSelected<Project extends { id: number }>(projects: Project[]) {
-  return projects.find((project) => String(project.id) === props.projectId)
-}
-const selected = computed(() => {
-  const page = data.value
-  const user = account.value
-  if (!page || !user || page.type !== user.type) return undefined
-  if (page.type === Role.Homeowner) {
-    return { homeowner: findSelected(page.items), accountId: user.id }
-  }
-  return { installer: findSelected(page.items), accountId: user.id }
-})
-const project = computed(
-  () => selected.value?.homeowner ?? selected.value?.installer,
+const project = computed(() =>
+  detail.isSuccess.value && detail.data.value?.type === account.value?.type
+    ? detail.data.value
+    : undefined,
 )
 const listRoute = computed(() => ({
   name: RouteName.Projects,
-  query: projectListQueryParams(props.page, stateFilter.value),
+  query: projectListQueryParams(
+    props.page,
+    account.value?.type === Role.Installer ? props.stateCode : undefined,
+  ),
 }))
 </script>
 
@@ -67,12 +53,19 @@ const listRoute = computed(() => ({
     class="project-details-page"
     :title="t('projects.detailTitle', { id: projectId })"
   >
-    <template v-if="selected?.installer" #action>
+    <template
+      v-if="
+        account &&
+        project?.type === Role.Installer &&
+        project.status === ProjectStatus.Open
+      "
+      #action
+    >
       <CreateQuoteDialog
-        :key="`${selected.accountId}:${selected.installer.id}`"
-        :account-id="selected.accountId"
-        :project-id="selected.installer.id"
-        :revision="selected.installer.revision"
+        :key="`${account.id}:${project.id}`"
+        :account-id="account.id"
+        :project-id="project.id"
+        :revision="project.revision"
       />
     </template>
     <template #toolbar><div :id="toolbarId" /></template>
@@ -82,51 +75,41 @@ const listRoute = computed(() => ({
       }}</BaseButton>
     </template>
     <DetailWithTable
-      v-if="project && selected"
+      v-if="project && account"
       class="project-details"
       :table-title="t('quotes.title')"
     >
       <template #detail>
         <HomeownerProjectDetail
-          v-if="selected.homeowner"
-          :key="`${selected.accountId}:${project.id}:${selected.homeowner.status}`"
-          :project="selected.homeowner"
-          :account-id="selected.accountId"
+          v-if="project.type === Role.Homeowner"
+          :key="`${account.id}:${project.id}:${project.status}`"
+          :project="project"
+          :account-id="account.id"
           :actions-target="`#${toolbarId}`"
           @saved="router.replace(listRoute)"
         />
-        <InstallerProjectDetail
-          v-else-if="selected.installer"
-          :project="selected.installer"
-        />
-        <div v-if="selected.homeowner && isError" role="alert">
-          <p>{{ t('projects.error') }}</p>
-          <BaseButton
-            :loading="isFetching"
-            @click="refetch({ cancelRefetch: false })"
-          >
-            {{ t('collection.retry') }}
-          </BaseButton>
-        </div>
+        <InstallerProjectDetail v-else :project="project" />
       </template>
       <template #table>
         <QuoteTable
-          :key="`${selected.accountId}:${project.id}`"
+          :key="`${account.id}:${project.id}`"
           :project-id="project.id"
         />
       </template>
     </DetailWithTable>
-    <LoadingSpinner v-else-if="account && isPending" />
-    <div v-else-if="account && isError" role="alert">
-      <p>{{ t('projects.error') }}</p>
+    <LoadingSpinner
+      v-else-if="detail.isEnabled.value && detail.isPending.value"
+    />
+    <div v-else-if="account && detail.isError.value" role="alert">
+      <p>{{ t('projects.detailError') }}</p>
       <BaseButton
-        :loading="isFetching"
-        @click="refetch({ cancelRefetch: false })"
+        :loading="detail.isFetching.value"
+        @click="detail.refetch({ cancelRefetch: false })"
       >
         {{ t('collection.retry') }}
       </BaseButton>
     </div>
-    <p v-else role="status">{{ t('projects.unavailable') }}</p>
+    <p v-else role="status">{{ t('projects.detailUnavailable') }}</p>
   </PageContentLayout>
 </template>
 

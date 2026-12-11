@@ -11,8 +11,15 @@ This module owns homeowner projects and their visibility. [The service](projects
 | `homeowner` | Own projects, open or closed. | `id`, `revision`, `state`, `zip_code`, `roof_type`, `average_monthly_electric_bill`, `status`, `street_address`, `note` |
 | `installer` | All open projects. Optional exact filter: `state=MA`. | `id`, `revision`, `state`, `zip_code`, `roof_type`, `average_monthly_electric_bill` |
 
-The installer query excludes the street address and the note. Only the [accepted quote address route](../quotes/README.md#installer-routes) can disclose the address to an installer.
+The installer list excludes the street address and the note.
 An identity parameter or a homeowner state filter returns `400`.
+
+`GET /api/v1/projects/{project_id}` returns one project by ID. It takes no query parameters. The flat response includes `type`, the role of the signed-in account.
+
+- A homeowner receives the homeowner fields above for their own project. Another owner's project returns `404`.
+- An installer receives the installer fields above plus `status`. An open project omits `street_address`. Only the installer with the accepted quote can read a closed project, and that response includes `street_address`. All installer responses omit `note`.
+
+An inaccessible or missing project returns `404`.
 
 `GET /api/projects/v1/roof-types` returns `roof_types` for either authenticated role. Each item has a `value` and a `label`.
 The service reads the fixed enum in declaration order. This operation needs no database query or page parameters.

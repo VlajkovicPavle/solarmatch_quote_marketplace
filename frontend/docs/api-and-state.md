@@ -36,6 +36,8 @@ The account query and logout handle their own `401` responses. For other protect
 
 The [projects query](../src/projects/projects-query.service.ts) separates cached pages by endpoint, session role, account ID, page, and size. Installer queries also distinguish the state filter. The [project service](../src/projects/projects.service.ts) sends `page` and `size` to `GET /v1/projects`. Only installer requests can include `state`. The [response schema](../src/projects/dto/project-list-response.dto.ts) requires the expected session role, even for an empty page.
 
+Both roles use the same `GET /v1/projects/{id}` query for project detail. Its cache key includes the endpoint, role, and account ID. Homeowner quote acceptance uses the same detail query to check project status.
+
 Use TanStack Vue Query in the page or section that owns the request. This example uses the authenticated [state list](../src/locations/states-query.service.ts):
 
 ```ts

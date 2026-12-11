@@ -4,7 +4,7 @@ import { ProjectStatus } from '../model/project-status.model'
 
 const pageNumberSchema = z.int().check(z.gte(1))
 
-const installerProjectSchema = z.object({
+export const installerProjectSchema = z.object({
   id: z.int(),
   revision: z.int(),
   state: z.string(),
@@ -13,7 +13,7 @@ const installerProjectSchema = z.object({
   average_monthly_electric_bill: z.string(),
 })
 
-const homeownerProjectSchema = z.extend(installerProjectSchema, {
+export const homeownerProjectSchema = z.extend(installerProjectSchema, {
   street_address: z.string(),
   note: z.string(),
   status: z.enum(ProjectStatus),

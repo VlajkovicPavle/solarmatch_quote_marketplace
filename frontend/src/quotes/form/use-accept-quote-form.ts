@@ -6,7 +6,10 @@ import { Role } from '../../auth/model/role.model'
 import { currentUserQuery } from '../../auth/user.service'
 import type { HomeownerProjectListResponseDto } from '../../projects/dto/project-list-response.dto'
 import { ProjectStatus } from '../../projects/model/project-status.model'
-import { homeownerProjectsKey } from '../../projects/projects-query.service'
+import {
+  homeownerProjectsKey,
+  projectDetailKey,
+} from '../../projects/projects-query.service'
 import type { HomeownerQuoteDto } from '../dto/quote-response.dto'
 import { homeownerProjectQuotesKey } from '../quotes-query.service'
 import { acceptQuote } from '../quotes.service'
@@ -30,6 +33,10 @@ export function useAcceptQuoteForm(onAccepted: () => void) {
     return Promise.all([
       client.invalidateQueries({
         queryKey: homeownerProjectsKey(accountId),
+        refetchType,
+      }),
+      client.invalidateQueries({
+        queryKey: projectDetailKey(Role.Homeowner, accountId, project_id),
         refetchType,
       }),
       client.invalidateQueries({

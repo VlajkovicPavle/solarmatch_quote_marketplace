@@ -28,6 +28,14 @@ def list_projects(request: HttpRequest) -> JsonResponse:
     return JsonResponse(find_projects(request.actor, query))
 
 
+@require_GET
+@never_cache
+def get_project(request: HttpRequest, project_id: int) -> JsonResponse:
+    if request.GET:
+        raise BadRequest()
+    return JsonResponse(projects_service.get_project(request.actor, project_id))
+
+
 def _parse_submission[T: ProjectSubmissionDTO](request: HttpRequest, dto: type[T]) -> T:
     try:
         return dto.model_validate_json(request.body)

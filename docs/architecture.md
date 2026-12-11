@@ -37,7 +37,7 @@ The client retains the account result in memory until a reload or session change
 | ID | Contract and implementation |
 | --- | --- |
 | R1 | One account references exactly one homeowner or installer profile. Queries use the session profile ID. Homeowners control their own projects. Installers control their own quotes. |
-| R2 | Installer project lists expose the ZIP and state but exclude the street address and note. Only the installer with the accepted quote can request the address. |
+| R2 | Installer lists and open project details omit the street address. Only the installer with the accepted quote can read the closed project and its address. Django enforces this rule in project detail and quote address requests. Installer responses always omit the homeowner note. |
 | R3 | Installers can submit alternatives on open projects. Only the owner of a pending quote can edit or withdraw it. These operations do not lock the project. |
 | R4 | Submission and acceptance both lock the project first. Acceptance also locks the selected quote and checks its revision. One commit accepts one quote, declines other pending quotes, and closes the project. |
 | R5 | The backend uses exact decimal terms. It divides price by system size in watts and rounds half up to the cent. |

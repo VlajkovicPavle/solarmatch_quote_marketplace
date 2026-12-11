@@ -3,13 +3,7 @@ import { API_ROUTES } from '../api/api-routes'
 import type { UserSummaryResponseDto } from '../auth/dto/user-summary-response.dto'
 import { Role } from '../auth/model/role.model'
 import type { QuoteListRequestDto } from './dto/quote-list-request.dto'
-import type { QuoteDto } from './dto/quote-response.dto'
-import { QuoteStatus } from './model/quote-status.model'
-import {
-  getQuoteAddress,
-  listInstallerQuotes,
-  listProjectQuotes,
-} from './quotes.service'
+import { listInstallerQuotes, listProjectQuotes } from './quotes.service'
 
 const quoteFreshnessMs = 60_000
 
@@ -45,27 +39,5 @@ export function quotesQuery(
         ? ({ signal }) => listProjectQuotes(projectId, request, signal)
         : skipToken,
     staleTime: quoteFreshnessMs,
-  })
-}
-
-export function quoteAddressQuery(
-  account: UserSummaryResponseDto | null | undefined,
-  quote: QuoteDto | undefined,
-) {
-  const id =
-    account?.type === Role.Installer && quote?.status === QuoteStatus.Accepted
-      ? quote.id
-      : undefined
-  return queryOptions({
-    queryKey: [
-      id === undefined ? undefined : API_ROUTES.quoteAddress.path(id),
-      account?.type,
-      account?.id,
-    ],
-    queryFn:
-      id === undefined
-        ? skipToken
-        : ({ signal }) => getQuoteAddress(id, signal),
-    gcTime: 0,
   })
 }

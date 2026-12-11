@@ -11,7 +11,7 @@ All paths below start with `/api/installer/v1`. Each route uses the installer pr
 | POST | `/projects/{project_id}/quotes` | `201`, with the new pending quote. |
 | GET | `/quotes` | `200`, with a [page](../../infrastructure/README.md#pages) of the installer's quotes in ascending ID order. |
 | GET | `/quotes/{id}` | `200`, with one owned quote. |
-| GET | `/quotes/{id}/address` | `200`, with only `street_address` for an owned, accepted quote. |
+| GET | `/quotes/{id}/address` | `200`, with only `street_address` for an owned, accepted quote on a closed project. |
 | PUT | `/quotes/{id}/edit` | `200`, with the replacement terms and calculated price per watt. |
 | DELETE | `/quotes/{id}/withdraw` | `204`, with no body. The quote retains its row with status `withdrawn`. |
 
@@ -21,7 +21,8 @@ Detail, address, edit, and withdrawal accept no query parameters.
 Withdrawal accepts no body. GET responses prohibit cache storage.
 
 Each quote response contains `id`, `project_id`, the seven offer fields, `status`, and `price_per_watt`. Decimal values are strings.
-List and detail never expose the street address or homeowner note. The address route returns `404` for a missing, foreign, or nonaccepted quote.
+Quote list and detail responses omit the street address and homeowner note. The address route returns `404` for an open project or a missing, foreign, or nonaccepted quote.
+For an accepted quote, use its `project_id` to [read the closed project and its street address](../projects/README.md#read-projects).
 
 ## Offer terms
 

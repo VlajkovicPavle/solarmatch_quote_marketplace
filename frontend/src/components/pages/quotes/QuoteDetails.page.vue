@@ -5,27 +5,21 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { Role } from '../../../auth/model/role.model'
 import { currentUserQuery } from '../../../auth/user.service'
-import {
-  DEFAULT_PAGE_SIZE,
-  FIRST_PAGE,
-} from '../../../collections/pagination-defaults'
 import { ProjectStatus } from '../../../projects/model/project-status.model'
-import { projectsQuery } from '../../../projects/projects-query.service'
+import { projectDetailQuery } from '../../../projects/projects-query.service'
 import type {
   HomeownerQuoteDto,
   QuoteDto,
 } from '../../../quotes/dto/quote-response.dto'
 import { QuoteStatus } from '../../../quotes/model/quote-status.model'
 import { quoteRows } from '../../../quotes/quote-display-fields'
-import {
-  quoteAddressQuery,
-  quotesQuery,
-} from '../../../quotes/quotes-query.service'
+import { quotesQuery } from '../../../quotes/quotes-query.service'
 import {
   quoteListRoute,
   quoteReadRequest,
   type QuoteSource,
 } from '../../../quotes/quotes-routes'
+import { RouteName } from '../../../router/model/route-name.model'
 import BaseButton from '../../atoms/BaseButton.atom.vue'
 import LoadingSpinner from '../../atoms/LoadingSpinner.atom.vue'
 import BaseDetail from '../../organisms/BaseDetail.organism.vue'
@@ -39,7 +33,10 @@ const router = useRouter()
 const route = useRoute()
 const toolbarId = 'quote-detail-actions'
 const { t } = useI18n()
-const { data: account } = useQuery({ ...currentUserQuery, enabled: false })
+const session = useQuery({ ...currentUserQuery, enabled: false })
+const account = computed(() =>
+  session.isSuccess.value ? session.data.value : null,
+)
 const canRead = computed(() => {
   const { projectId } = props.source
   if (projectId === undefined) return account.value?.type === Role.Installer
@@ -56,9 +53,14 @@ const { data, isError, isPending, isFetching, isStale, refetch } = useQuery(
     refetchOnMount: account.value?.type === Role.Homeowner,
   })),
 )
-const selected = computed(() =>
-  data.value?.items.find((quote) => String(quote.id) === props.quoteId),
-)
+const selected = computed(() => {
+  if (
+    !canRead.value ||
+    (account.value?.type === Role.Installer && isError.value)
+  )
+    return undefined
+  return data.value?.items.find((quote) => String(quote.id) === props.quoteId)
+})
 function isPendingHomeownerQuote(quote: QuoteDto): quote is HomeownerQuoteDto {
   return quote.status === QuoteStatus.Pending && 'revision' in quote
 }
@@ -70,18 +72,15 @@ const candidate = computed(() => {
 })
 const projectQuery = useQuery(
   computed(() =>
-    projectsQuery(candidate.value ? account.value : null, {
-      page: props.source.projectList.page ?? FIRST_PAGE,
-      size: DEFAULT_PAGE_SIZE,
-    }),
+    projectDetailQuery(account.value, candidate.value?.project_id),
   ),
 )
 const eligible = computed(() => {
-  const page = projectQuery.data.value
-  const quote = candidate.value
-  if (!quote || page?.type !== Role.Homeowner) return undefined
-  const project = page.items.find(({ id }) => id === quote.project_id)
-  return project?.status === ProjectStatus.Open ? quote : undefined
+  const project = projectQuery.data.value
+  return project?.type === Role.Homeowner &&
+    project.status === ProjectStatus.Open
+    ? candidate.value
+    : undefined
 })
 const refreshing = computed(
   () => isFetching.value || projectQuery.isFetching.value,
@@ -99,43 +98,39 @@ function refreshAcceptance() {
     projectQuery.refetch({ cancelRefetch: false }),
   ])
 }
-const showAddress = computed(
-  () =>
-    account.value?.type === Role.Installer &&
-    selected.value?.status === QuoteStatus.Accepted,
-)
-const address = useQuery(
-  computed(() => quoteAddressQuery(account.value, selected.value)),
-)
-const {
-  data: addressData,
-  isError: addressError,
-  isPending: addressPending,
-  isFetching: addressFetching,
-} = address
-const rows = computed(() => {
-  if (!selected.value) return []
-  const fields = quoteRows(selected.value, t)
-  if (showAddress.value && addressData.value && !addressError.value) {
-    fields.push({
-      key: 'street_address',
-      label: t('projects.address'),
-      displayValue: addressData.value.street_address,
-    })
+const acceptedProjectRoute = computed(() => {
+  if (
+    account.value?.type !== Role.Installer ||
+    selected.value?.status !== QuoteStatus.Accepted ||
+    props.source.projectId !== undefined
+  )
+    return undefined
+  return {
+    name: RouteName.ProjectDetails,
+    params: { projectId: selected.value.project_id },
   }
-  return fields
 })
+const rows = computed(() =>
+  selected.value ? quoteRows(selected.value, t) : [],
+)
 </script>
 
 <template>
   <PageContentLayout :title="t('quotes.detailTitle', { id: quoteId })">
     <template #toolbar><div :id="toolbarId" /></template>
-    <template v-if="eligible && account" #action>
+    <template #action>
       <AcceptQuoteDialog
+        v-if="eligible && account"
         :key="`${account.id}:${route.fullPath}`"
         :quote="eligible"
         :disabled="refreshing || needsRefresh"
       />
+      <BaseButton
+        v-else-if="acceptedProjectRoute"
+        @click="router.push(acceptedProjectRoute)"
+      >
+        {{ t('quotes.viewProject') }}
+      </BaseButton>
     </template>
     <template #intro>
       <BaseButton @click="router.push(quoteListRoute(source))">
@@ -167,15 +162,6 @@ const rows = computed(() => {
         <BaseButton :loading="refreshing" @click="refreshAcceptance">
           {{ t('collection.retry') }}
         </BaseButton>
-      </div>
-      <LoadingSpinner v-if="showAddress && addressPending" />
-      <div v-else-if="showAddress && addressError" role="alert">
-        <p>{{ t('quotes.addressError') }}</p>
-        <BaseButton
-          :loading="addressFetching"
-          @click="address.refetch({ cancelRefetch: false })"
-          >{{ t('collection.retry') }}</BaseButton
-        >
       </div>
     </template>
     <LoadingSpinner v-else-if="canRead && isPending" />

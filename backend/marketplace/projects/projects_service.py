@@ -7,6 +7,12 @@ from django.core.exceptions import BadRequest
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 
+from marketplace.projects.dto.installer_project_detail_dto import (
+    InstallerProjectDetailDTO,
+)
+from marketplace.projects.dto.project_detail_response_dto import (
+    ProjectDetailResponseDTO,
+)
 from marketplace.projects.dto.project_edit_dto import ProjectEditDTO
 from marketplace.projects.dto.project_list_response_dto import (
     HomeownerProjectDTO,
@@ -25,6 +31,7 @@ from marketplace.projects.project_filters import ProjectFilters
 from marketplace.projects.validators.project_submission_validator import (
     ProjectSubmissionValidator,
 )
+from marketplace.quotes.quote_address_access import address_permitted_quotes
 from users.access.actor import Actor, Role
 from utils.clock import Clock
 from utils.pagination import Page, PagedFilter, read_page
@@ -46,6 +53,44 @@ _COMMON_FIELDS = (
 
 def get_roof_types() -> list[dict[str, str]]:
     return [{"value": value, "label": label} for value, label in RoofType.choices]
+
+
+def get_project(actor: Actor, project_id: int) -> ProjectDetailResponseDTO:
+    match actor.role:
+        case Role.HOMEOWNER:
+            project = get_object_or_404(
+                Project, pk=project_id, owner_id=actor.profile_id
+            )
+            return {**homeowner_project(project), "type": Role.HOMEOWNER}
+        case Role.INSTALLER:
+            detail = get_installer_project(actor.profile_id, project_id)
+            return {**detail, "type": Role.INSTALLER}
+        case _:
+            raise TypeError("Unsupported actor role.")
+
+
+def get_installer_project(
+    installer_id: int, project_id: int
+) -> InstallerProjectDetailDTO:
+    projects = Project.objects.filter(pk=project_id)
+    open_project = (
+        projects.filter(status=ProjectStatus.OPEN)
+        .only(*_COMMON_FIELDS, "status")
+        .first()
+    )
+    if open_project is not None:
+        return {**installer_project(open_project), "status": open_project.status}
+
+    permitted_quotes = address_permitted_quotes(installer_id)
+    project = get_object_or_404(
+        projects.only(*_COMMON_FIELDS, "status", "street_address"),
+        pk__in=permitted_quotes.values("project_id"),
+    )
+    return {
+        **installer_project(project),
+        "status": project.status,
+        "street_address": project.street_address,
+    }
 
 
 def find_projects(

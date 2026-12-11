@@ -2,6 +2,7 @@ import { client } from '../api/api-client.service'
 import { API_ROUTES } from '../api/api-routes'
 import { Role } from '../auth/model/role.model'
 import type { CreateProjectRequestDto } from './dto/create-project-request.dto'
+import { projectDetailSchema } from './dto/project-detail.dto'
 import type { ProjectListRequestDto } from './dto/project-list-request.dto'
 import {
   homeownerProjectListResponseSchema,
@@ -51,4 +52,10 @@ export function listProjects(
   return client
     .get(API_ROUTES.projects.path, { searchParams, signal })
     .json(schema)
+}
+
+export function getProject(id: number, signal: AbortSignal) {
+  return client
+    .get(API_ROUTES.projectDetail.path(id), { signal })
+    .json(projectDetailSchema)
 }

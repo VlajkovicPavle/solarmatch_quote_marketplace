@@ -5,6 +5,7 @@ from marketplace.projects.projects_view import (
     create_project,
     delete_project,
     edit_project,
+    get_project,
     list_projects,
     list_roof_types,
 )
@@ -21,6 +22,7 @@ from users.access.actor import Role
 
 homeowner_v1 = ApiRoutes.for_role(Role.HOMEOWNER).versioned("1")
 installer_v1 = ApiRoutes.for_role(Role.INSTALLER).versioned("1")
+authenticated_v1 = ApiRoutes.authenticated().versioned("1")
 
 project_urls = [
     homeowner_v1.path("projects", create_project, name="project-create"),
@@ -30,9 +32,10 @@ project_urls = [
     homeowner_v1.path(
         "projects/<int:project_id>/delete", delete_project, name="project-delete"
     ),
-    ApiRoutes.authenticated()
-    .versioned("1")
-    .path("projects", list_projects, name="project-list"),
+    authenticated_v1.path("projects", list_projects, name="project-list"),
+    authenticated_v1.path(
+        "projects/<int:project_id>", get_project, name="project-detail"
+    ),
     ApiRoutes.authenticated().path(
         "projects/v1/roof-types", list_roof_types, name="roof-type-list"
     ),

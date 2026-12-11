@@ -31,6 +31,7 @@ from marketplace.quotes.exceptions.quote_withdrawal_conflict import (
 from marketplace.quotes.models.enums import QuoteStatus
 from marketplace.quotes.models.quote import Quote
 from marketplace.quotes.price_per_watt import CENTS_PER_DOLLAR, WATTS_PER_KILOWATT
+from marketplace.quotes.quote_address_access import address_permitted_quotes
 from marketplace.quotes.quote_filters import QuoteFilters, QuoteSort
 from marketplace.quotes.validators.quote_submission_validator import (
     QuoteSubmissionValidator,
@@ -78,11 +79,10 @@ def get_quote(installer_id: int, quote_id: int) -> QuoteSubmissionResponseDTO:
 
 
 def get_quote_address(installer_id: int, quote_id: int) -> str:
+    permitted_quotes = address_permitted_quotes(installer_id)
     return get_object_or_404(
-        Quote.objects.values_list("project__street_address", flat=True),
+        permitted_quotes.values_list("project__street_address", flat=True),
         pk=quote_id,
-        installer_id=installer_id,
-        status=QuoteStatus.ACCEPTED,
     )
 
 

@@ -56,6 +56,8 @@ export const en = {
     viewProject: 'View project {id}',
     detailTitle: 'Project {id}',
     detailFields: 'Project details',
+    detailError: 'SolarMatch could not load this project.',
+    detailUnavailable: 'This project is unavailable.',
     empty: 'No projects on this page.',
     error: 'SolarMatch could not load this page of projects.',
     stale: 'The update failed. The table shows the last available projects.',

@@ -7,7 +7,6 @@ import type { QuoteTermsRequestDto } from './dto/quote-terms-request.dto'
 import {
   homeownerQuoteListSchema,
   installerQuoteListSchema,
-  quoteAddressSchema,
 } from './dto/quote-response.dto'
 
 export function listInstallerQuotes(
@@ -39,12 +38,6 @@ export function listProjectQuotes(
       signal,
     })
     .json(homeownerQuoteListSchema)
-}
-
-export function getQuoteAddress(id: number, signal: AbortSignal) {
-  return client
-    .get(API_ROUTES.quoteAddress.path(id), { signal })
-    .json(quoteAddressSchema)
 }
 
 export async function createQuote(
