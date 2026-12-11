@@ -44,4 +44,36 @@ Homeowners publish solar projects, compare quotes, and accept one offer. Install
 From the repository root, run `uv run --locked pytest`. The full suite requires Docker for a separate PostgreSQL test database.
 For unit tests only, run `uv run --locked pytest -k unit`. Unit tests do not require Docker.
 
+## Check the backend code
+
+Run these commands from the repository root:
+
+```sh
+uvx ruff check --no-fix --no-fix-only --no-cache backend
+uvx ruff format --check --no-cache backend
+```
+
+## Test and check the frontend
+
+Run these commands from `frontend/`:
+
+```sh
+npm ci
+npm test
+npm run lint
+npm run typecheck
+```
+
+## Design choice and trade-off
+
+I chose Django because it gave me a clear structure. Its built-in features saved development time and let me make changes quickly. The trade-off was less direct control over database queries than I am used to with tools such as jOOQ.
+
+## What I would change
+
+With more time, I would separate frontend responsibilities more clearly and expand the frontend test coverage.
+
+## Time and AI use
+
+I spent about nine hours on the assignment. I used AI assistants to plan the work, learn the frameworks, and implement features. This helped me make changes quickly and understand how the features worked.
+
 [Documentation index: architecture, module contracts, tests, and contributor guide](docs_index.yaml)
